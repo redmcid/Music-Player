@@ -1,7 +1,7 @@
 # 🎵 Simple Music Player
 
 <p align="center">
-  <img src="icon.png" width="160" alt="Simple Music Player Icon"/>
+  <img src="icon.png" width="180" alt="Simple Music Player Icon"/>
 </p>
 
 
