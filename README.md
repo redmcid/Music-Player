@@ -1,10 +1,12 @@
 # 🎵 Simple Music Player
 
-A lightweight, local-first, full offline Android music player built natively with **Kotlin & Jetpack Compose**.
+A **Free & Open Source (FOSS)**, lightweight, local-first offline Android music player built natively with **Kotlin & Jetpack Compose**.
 
+![FOSS](https://shields.io)
 ![Built with GitHub Copilot](https://shields.io)
 ![Kotlin](https://shields.io)
-![Android 8.0+](https://shields.io)
+![Android 8.0+](https://shields.io
+)
 
 ---
 
