@@ -1,11 +1,10 @@
 # 🎵 Simple Music Player
 
-<p align="center">
-  <img src="icon.png" width="180" alt="Simple Music Player Icon"/>
-</p>
-
-
-A **Free & Open Source (FOSS)**, lightweight, local-first offline Android music player built natively with **Kotlin & Jetpack Compose**.
+<div align="center">
+  <img src="icon.png" width="165" alt="Simple Music Player Icon"/>
+  <h1>🎵 Simple Music Player</h1>
+  <p>A <strong>Free & Open Source (FOSS)</strong>, lightweight, local-first offline Android music player built natively with <strong>Kotlin & Jetpack Compose</strong>.</p>
+</div>
 
 <p align="center">
   <img src="https://shields.io" alt="FOSS"/>
