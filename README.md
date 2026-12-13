@@ -7,11 +7,13 @@
 
 A **Free & Open Source (FOSS)**, lightweight, local-first offline Android music player built natively with **Kotlin & Jetpack Compose**.
 
-![FOSS](https://shields.io)
-![Built with GitHub Copilot](https://shields.io)
-![Kotlin](https://shields.io)
-![Android 8.0+](https://shields.io
-)
+<p align="center">
+  <img src="https://shields.io" alt="FOSS"/>
+  <img src="https://shields.io" alt="Copilot"/>
+  <img src="https://shields.io" alt="Kotlin"/>
+  <img src="https://shields.io" alt="Android"/>
+</p>
+
 
 ---
 
