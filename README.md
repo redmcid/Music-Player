@@ -1,5 +1,3 @@
-# 🎵 Simple Music Player
-
 <div align="center">
   <img src="icon.png" width="165" alt="Simple Music Player Icon"/>
   <h1>🎵 Simple Music Player</h1>
