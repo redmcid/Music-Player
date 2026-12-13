@@ -2,8 +2,12 @@ package com.redmcid.musicplayer.data
 
 import android.content.ContentUris
 import android.content.Context
+import android.Manifest
+import android.os.Build
+import android.content.pm.PackageManager
 import android.provider.MediaStore
 import android.net.Uri
+import androidx.core.content.ContextCompat
 
 data class Song(
     val id: Long,
@@ -17,6 +21,15 @@ data class Song(
 
 class AudioRepository(private val context: Context) {
     fun loadSongs(): List<Song> {
+        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        if (ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED) {
+            return emptyList()
+        }
+
         val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
         val projection = arrayOf(
             MediaStore.Audio.Media._ID,
