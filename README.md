@@ -33,6 +33,11 @@ Grab the latest `.apk` from the **[Releases](../../releases)** page:
 
 ---
 
+## ☕ Support the Project
+
+If you enjoy using **Simple Music Player**, feel free to support future updates via [Saweria](https://saweria.co/RedMCID)
+!
+
 ## 📄 License
 
 Distributed under the **AGPL-3.0 License**. See `LICENSE` for mor
