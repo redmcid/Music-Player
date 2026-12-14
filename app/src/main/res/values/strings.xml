@@ -14,6 +14,13 @@
     <string name="system_default">System</string>
     <string name="light">Light</string>
     <string name="dark">Dark</string>
+    <string name="auto_dark_mode">Auto-Dark Mode</string>
+    <string name="flex_mode">Flex-Mode</string>
+    <string name="flex_mode_description">Set custom dark-mode hours</string>
+    <string name="start_time">Start Time</string>
+    <string name="end_time">End Time</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
     <string name="color_palette">Color palette</string>
     <string name="palette_blue">Pastel Blue</string>
     <string name="palette_red">Pastel Red</string>

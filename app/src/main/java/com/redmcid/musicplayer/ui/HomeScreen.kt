@@ -35,14 +35,18 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -195,6 +199,9 @@ fun HomeScreen(controller: MediaController?) {
             onDismiss = { showSettings = false },
             onTheme = { scope.launch { preferences.setThemeMode(it) } },
             onPalette = { scope.launch { preferences.setPalette(it) } },
+            onFlexMode = { scope.launch { preferences.setFlexMode(it) } },
+            onDarkStart = { scope.launch { preferences.setDarkStartMinutes(it) } },
+            onDarkEnd = { scope.launch { preferences.setDarkEndMinutes(it) } },
             onIcon = { icon ->
                 setLauncherIcon(context, icon)
                 scope.launch { preferences.setAppIcon(icon) }
@@ -282,9 +289,14 @@ private fun SettingsDialog(
     onDismiss: () -> Unit,
     onTheme: (String) -> Unit,
     onPalette: (String) -> Unit,
+    onFlexMode: (Boolean) -> Unit,
+    onDarkStart: (Int) -> Unit,
+    onDarkEnd: (Int) -> Unit,
     onIcon: (String) -> Unit,
     onLanguage: (String) -> Unit
 ) {
+    var showStartPicker by remember { mutableStateOf(false) }
+    var showEndPicker by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.display_settings)) },
@@ -294,6 +306,33 @@ private fun SettingsDialog(
                 item { ChoiceRow(stringResource(R.string.system_default), settings.themeMode == "system") { onTheme("system") } }
                 item { ChoiceRow(stringResource(R.string.light), settings.themeMode == "light") { onTheme("light") } }
                 item { ChoiceRow(stringResource(R.string.dark), settings.themeMode == "dark") { onTheme("dark") } }
+                item { ChoiceRow(stringResource(R.string.auto_dark_mode), settings.themeMode == "auto") { onTheme("auto") } }
+                if (settings.themeMode == "auto") {
+                    item {
+                        SettingToggleRow(
+                            title = stringResource(R.string.flex_mode),
+                            description = stringResource(R.string.flex_mode_description),
+                            checked = settings.flexMode,
+                            onCheckedChange = onFlexMode
+                        )
+                    }
+                    if (settings.flexMode) {
+                        item {
+                            SettingTimeRow(
+                                label = stringResource(R.string.start_time),
+                                minutes = settings.darkStartMinutes,
+                                onClick = { showStartPicker = true }
+                            )
+                        }
+                        item {
+                            SettingTimeRow(
+                                label = stringResource(R.string.end_time),
+                                minutes = settings.darkEndMinutes,
+                                onClick = { showEndPicker = true }
+                            )
+                        }
+                    }
+                }
                 item { SettingGroupTitle(stringResource(R.string.color_palette)) }
                 item { ChoiceRow(stringResource(R.string.palette_blue), settings.palette == "blue") { onPalette("blue") } }
                 item { ChoiceRow(stringResource(R.string.palette_red), settings.palette == "red") { onPalette("red") } }
@@ -317,6 +356,89 @@ private fun SettingsDialog(
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } }
+    )
+    if (showStartPicker) {
+        ScheduleTimeDialog(
+            title = stringResource(R.string.start_time),
+            initialMinutes = settings.darkStartMinutes,
+            onDismiss = { showStartPicker = false },
+            onConfirm = {
+                onDarkStart(it)
+                showStartPicker = false
+            }
+        )
+    }
+    if (showEndPicker) {
+        ScheduleTimeDialog(
+            title = stringResource(R.string.end_time),
+            initialMinutes = settings.darkEndMinutes,
+            onDismiss = { showEndPicker = false },
+            onConfirm = {
+                onDarkEnd(it)
+                showEndPicker = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun SettingToggleRow(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onCheckedChange(!checked) }.padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(title)
+            Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun SettingTimeRow(label: String, minutes: Int, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label)
+        TextButton(onClick = onClick) {
+            Text("%02d:%02d".format(java.util.Locale.ROOT, minutes / 60, minutes % 60))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ScheduleTimeDialog(
+    title: String,
+    initialMinutes: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (Int) -> Unit
+) {
+    val state = rememberTimePickerState(
+        initialHour = initialMinutes / 60,
+        initialMinute = initialMinutes % 60,
+        is24Hour = true
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { TimePicker(state = state) },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(state.hour * 60 + state.minute) }) {
+                Text(stringResource(R.string.save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        }
     )
 }
 

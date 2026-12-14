@@ -14,6 +14,13 @@
     <string name="system_default">Sistem</string>
     <string name="light">Cerah</string>
     <string name="dark">Gelap</string>
+    <string name="auto_dark_mode">Mod Gelap Automatik</string>
+    <string name="flex_mode">Flex-Mode</string>
+    <string name="flex_mode_description">Tetapkan jadual mod gelap tersuai</string>
+    <string name="start_time">Waktu Mula</string>
+    <string name="end_time">Waktu Tamat</string>
+    <string name="save">Simpan</string>
+    <string name="cancel">Batal</string>
     <string name="color_palette">Palet warna</string>
     <string name="palette_blue">Biru Pastel</string>
     <string name="palette_red">Merah Pastel</string>
