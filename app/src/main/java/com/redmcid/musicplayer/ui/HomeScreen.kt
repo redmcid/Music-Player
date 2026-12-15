@@ -175,7 +175,7 @@ fun HomeScreen(controller: MediaController?) {
                     }
                 }
                 AnimatedVisibility(
-                    visible = currentSong != null,
+                    visible = currentSong != null && !showPlayer,
                     enter = fadeIn(spring(dampingRatio = Spring.DampingRatioLowBouncy)),
                     exit = fadeOut()
                 ) {

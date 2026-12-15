@@ -1,8 +1,9 @@
 package com.redmcid.musicplayer.ui
 
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -18,9 +19,10 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -42,6 +44,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -83,7 +88,10 @@ fun NowPlayingSheet(
             color = MaterialTheme.colorScheme.surface
         ) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 22.dp),
+                modifier = Modifier.fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 28.dp, vertical = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -172,17 +180,31 @@ fun NowPlayingSheet(
 
 @Composable
 private fun WavySeekBar(position: Long, duration: Long, playing: Boolean, onSeek: (Long) -> Unit) {
-    val transition = rememberInfiniteTransition(label = "wave")
-    val animatedPhase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Restart),
-        label = "wave phase"
+    val phase = if (playing) {
+        val transition = rememberInfiniteTransition(label = "wave")
+        val animatedPhase by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(1100, easing = LinearEasing)
+            ),
+            label = "wave phase"
+        )
+        animatedPhase
+    } else {
+        0f
+    }
+    val density = LocalDensity.current
+    val targetAmplitude = with(density) { if (playing) 4.dp.toPx() else 0f }
+    val amplitude by animateFloatAsState(
+        targetValue = targetAmplitude,
+        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+        label = "wave amplitude"
     )
-    val phase = if (playing) animatedPhase else 0f
     val progress = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
     val progressColor = MaterialTheme.colorScheme.primary
-    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val trackColor = progressColor.copy(alpha = 0.25f)
+    val endDotColor = progressColor.copy(alpha = 0.5f)
     Canvas(
         Modifier.fillMaxWidth().height(40.dp).pointerInput(duration) {
             detectTapGestures { point ->
@@ -195,26 +217,8 @@ private fun WavySeekBar(position: Long, duration: Long, playing: Boolean, onSeek
         }
     ) {
         val baseline = size.height / 2f
-        val amplitude = if (playing) 6.dp.toPx() else 4.dp.toPx()
-        val waveLength = 44.dp.toPx()
-        val trackWidth = 2.dp.toPx()
-        val progressWidth = 6.dp.toPx()
-        val thumbSize = 18.dp.toPx()
-        val trackStart = thumbSize / 2f
-        val trackEnd = size.width - trackStart
-        val progressX = trackStart + (trackEnd - trackStart) * progress
-        drawLine(
-            color = trackColor,
-            start = Offset(trackStart, baseline),
-            end = Offset(trackEnd, baseline),
-            strokeWidth = trackWidth,
-            cap = StrokeCap.Round
-        )
-        drawCircle(
-            color = trackColor,
-            radius = 3.dp.toPx(),
-            center = Offset(trackEnd, baseline)
-        )
+        val waveLength = 21f
+        val progressX = size.width * progress
         var x = 0f
         val segmentWidth = 2.dp.toPx()
         while (x < progressX) {
@@ -222,10 +226,10 @@ private fun WavySeekBar(position: Long, duration: Long, playing: Boolean, onSeek
             val y1 = baseline + sin((x / waveLength * 2 * PI + phase).toDouble()).toFloat() * amplitude
             val y2 = baseline + sin((nextX / waveLength * 2 * PI + phase).toDouble()).toFloat() * amplitude
             drawLine(
-                color = progressColor,
-                start = Offset(x, y1),
-                end = Offset(nextX, y2),
-                strokeWidth = progressWidth,
+                color = if (x <= progressX) progressColor else trackColor,
+                start = androidx.compose.ui.geometry.Offset(x, y1),
+                end = androidx.compose.ui.geometry.Offset(nextX, y2),
+                strokeWidth = 4.dp.toPx(),
                 cap = StrokeCap.Round
             )
             x = nextX
@@ -233,9 +237,13 @@ private fun WavySeekBar(position: Long, duration: Long, playing: Boolean, onSeek
         val thumbY = baseline + sin((progressX / waveLength * 2 * PI + phase).toDouble()).toFloat() * amplitude
         drawRoundRect(
             color = progressColor,
-            topLeft = Offset(progressX - thumbSize / 2f, thumbY - thumbSize / 2f),
-            size = Size(thumbSize, thumbSize),
-            cornerRadius = CornerRadius(6.dp.toPx())
+            radius = 7.dp.toPx(),
+            center = androidx.compose.ui.geometry.Offset(progressX, baseline)
+        )
+        drawCircle(
+            color = endDotColor,
+            radius = 2.dp.toPx(),
+            center = androidx.compose.ui.geometry.Offset(size.width, baseline)
         )
     }
 }
