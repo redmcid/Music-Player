@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MusicNote
@@ -239,31 +238,48 @@ private fun WavySeekBar(position: Long, duration: Long, playing: Boolean, onSeek
         val progressX = trackStart + (trackEnd - trackStart) * progress
         val waveLength = 36.dp.toPx()
         val sampleStep = 2.dp.toPx()
-        val wavePath = Path()
-        var x = trackStart
-        wavePath.moveTo(x, baseline + sin((x / waveLength * 2 * PI + phase).toDouble()).toFloat() * amplitude)
-        while (x < trackEnd) {
-            x = (x + sampleStep).coerceAtMost(trackEnd)
-            val y = baseline + sin((x / waveLength * 2 * PI + phase).toDouble()).toFloat() * amplitude
-            wavePath.lineTo(x, y)
-        }
         val stroke = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round)
+
+        fun waveY(x: Float): Float =
+            baseline + sin((x / waveLength * 2 * PI + phase).toDouble()).toFloat() * amplitude
+
+        // Titik awal di kiri
+        drawCircle(
+            color = progressColor,
+            radius = 3.dp.toPx(),
+            center = androidx.compose.ui.geometry.Offset(trackStart, baseline)
+        )
+
+        // Bagian yang sudah diputar: bergelombang dari titik awal sampai thumb
         if (progressX > trackStart) {
-            clipRect(left = trackStart, top = 0f, right = progressX, bottom = size.height) {
-                drawPath(wavePath, color = progressColor, style = stroke)
+            val wavePath = Path().apply { moveTo(trackStart, waveY(trackStart)) }
+            var x = trackStart
+            while (x < progressX) {
+                x = (x + sampleStep).coerceAtMost(progressX)
+                wavePath.lineTo(x, waveY(x))
             }
+            drawPath(wavePath, color = progressColor, style = stroke)
         }
+
+        // Bagian yang belum diputar: garis datar
         if (progressX < trackEnd) {
-            clipRect(left = progressX, top = 0f, right = trackEnd, bottom = size.height) {
-                drawPath(wavePath, color = trackColor, style = stroke)
-            }
+            drawLine(
+                color = trackColor,
+                start = androidx.compose.ui.geometry.Offset(progressX, baseline),
+                end = androidx.compose.ui.geometry.Offset(trackEnd, baseline),
+                strokeWidth = 4.dp.toPx(),
+                cap = StrokeCap.Round
+            )
         }
-        val thumbY = baseline + sin((progressX / waveLength * 2 * PI + phase).toDouble()).toFloat() * amplitude
+
+        // Thumb: lingkaran yang diam di garis tengah
         drawCircle(
             color = progressColor,
             radius = 7.dp.toPx(),
-            center = androidx.compose.ui.geometry.Offset(progressX, thumbY)
+            center = androidx.compose.ui.geometry.Offset(progressX, baseline)
         )
+
+        // Titik akhir di kanan
         drawCircle(
             color = endDotColor,
             radius = 2.dp.toPx(),
