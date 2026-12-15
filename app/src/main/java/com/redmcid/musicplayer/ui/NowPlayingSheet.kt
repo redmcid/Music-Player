@@ -3,6 +3,7 @@ package com.redmcid.musicplayer.ui
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.view.ViewGroup
+import android.view.WindowManager
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -10,8 +11,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,8 +28,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MusicNote
@@ -37,7 +36,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,11 +48,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -68,6 +70,7 @@ import coil.compose.AsyncImage
 import com.redmcid.musicplayer.R
 import com.redmcid.musicplayer.data.Song
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
@@ -92,103 +95,216 @@ fun NowPlayingSheet(
         SideEffect {
             dialogWindow?.let { window ->
                 window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
                 WindowCompat.setDecorFitsSystemWindows(window, false)
                 window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
                 window.statusBarColor = Color.TRANSPARENT
                 window.navigationBarColor = Color.TRANSPARENT
             }
         }
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = surfaceColor
-        ) {
+        Surface(modifier = Modifier.fillMaxSize(), color = surfaceColor) {
             Column(
                 modifier = Modifier.fillMaxSize()
                     .statusBarsPadding()
                     .navigationBarsPadding()
-                    .padding(horizontal = 28.dp, vertical = 22.dp),
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.close_player))
+                    Surface(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(56.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.close_player),
+                                tint = androidx.compose.ui.graphics.Color.White
+                            )
+                        }
                     }
                     Text(
                         stringResource(R.string.now_playing),
-                        modifier = Modifier.weight(1f).padding(end = 48.dp),
+                        modifier = Modifier.weight(1f).padding(end = 56.dp),
                         textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
-                Spacer(Modifier.weight(0.55f))
-                Box(
-                    Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(28.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (!hasArtwork) {
-                        Icon(
-                            Icons.Rounded.MusicNote,
-                            contentDescription = null,
-                            modifier = Modifier.size(96.dp),
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
+
+                Spacer(Modifier.height(24.dp))
+                Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(28.dp))) {
+                    if (!hasArtwork) FallbackArt(Modifier.fillMaxSize())
                     AsyncImage(
                         model = song.artworkUri,
                         contentDescription = song.album.ifBlank { song.title },
-                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(28.dp)),
+                        modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop,
                         onSuccess = { hasArtwork = true },
                         onError = { hasArtwork = false }
                     )
                 }
-                Spacer(Modifier.height(34.dp))
+
+                Spacer(Modifier.height(28.dp))
                 Column(Modifier.fillMaxWidth()) {
-                    Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text(song.artist.ifBlank { stringResource(R.string.unknown_artist) }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        song.title,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        song.artist.ifBlank { stringResource(R.string.unknown_artist) },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                    )
                 }
-                Spacer(Modifier.height(24.dp))
-                WavySeekBar(
-                    position = position,
-                    duration = duration,
-                    playing = playing,
-                    onSeek = onSeek
-                )
+
+                Spacer(Modifier.height(20.dp))
+                WavySeekBar(position = position, duration = duration, playing = playing, onSeek = onSeek)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(formatPlayerTime(position), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                    Text(formatPlayerTime(duration), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                    TimeChip(formatPlayerTime(position))
+                    TimeChip(formatPlayerTime(duration))
                 }
-                Spacer(Modifier.height(18.dp))
+
+                Spacer(Modifier.height(24.dp))
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = onPrevious, modifier = Modifier.size(56.dp)) {
-                        Icon(Icons.Rounded.SkipPrevious, contentDescription = stringResource(R.string.previous))
-                    }
+                    SideButton(Icons.Rounded.SkipPrevious, stringResource(R.string.previous), onPrevious)
                     Surface(
                         onClick = onToggle,
-                        shape = RoundedCornerShape(24.dp),
+                        shape = RoundedCornerShape(28.dp),
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(width = 92.dp, height = 68.dp)
+                        modifier = Modifier.size(width = 120.dp, height = 88.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                 contentDescription = stringResource(if (playing) R.string.pause else R.string.play),
                                 tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(34.dp)
+                                modifier = Modifier.size(40.dp)
                             )
                         }
                     }
-                    IconButton(onClick = onNext, modifier = Modifier.size(56.dp)) {
-                        Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.next))
-                    }
+                    SideButton(Icons.Rounded.SkipNext, stringResource(R.string.next), onNext)
                 }
-                Spacer(Modifier.weight(0.8f))
+                Spacer(Modifier.weight(1f))
             }
+        }
+    }
+}
+
+@Composable
+private fun FallbackArt(modifier: Modifier = Modifier) {
+    val base = MaterialTheme.colorScheme.surface
+    val soft = MaterialTheme.colorScheme.primaryContainer
+    val mid = MaterialTheme.colorScheme.secondary
+    val strong = MaterialTheme.colorScheme.primary
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            drawRect(base)
+            drawPath(
+                Path().apply {
+                    moveTo(0f, 0f)
+                    lineTo(w * 0.22f, 0f)
+                    cubicTo(w * 0.26f, h * 0.25f, w * 0.18f, h * 0.45f, w * 0.30f, h * 0.62f)
+                    cubicTo(w * 0.14f, h * 0.75f, w * 0.10f, h * 0.88f, w * 0.20f, h)
+                    lineTo(0f, h)
+                    close()
+                },
+                color = soft
+            )
+            drawPath(
+                Path().apply {
+                    moveTo(w * 0.48f, 0f)
+                    lineTo(w, 0f)
+                    lineTo(w, h * 0.30f)
+                    cubicTo(w * 0.85f, h * 0.42f, w * 0.70f, h * 0.40f, w * 0.56f, h * 0.30f)
+                    cubicTo(w * 0.48f, h * 0.22f, w * 0.44f, h * 0.10f, w * 0.48f, 0f)
+                    close()
+                },
+                color = mid
+            )
+            drawPath(
+                Path().apply {
+                    moveTo(w * 0.62f, h)
+                    cubicTo(w * 0.66f, h * 0.80f, w * 0.80f, h * 0.72f, w, h * 0.84f)
+                    lineTo(w, h)
+                    close()
+                },
+                color = strong
+            )
+            drawPath(
+                scallopPath(w / 2f, h / 2f, size.minDimension * 0.34f),
+                color = androidx.compose.ui.graphics.Color.White
+            )
+        }
+        Icon(
+            Icons.Rounded.MusicNote,
+            contentDescription = null,
+            modifier = Modifier.size(96.dp),
+            tint = strong
+        )
+    }
+}
+
+private fun scallopPath(cx: Float, cy: Float, radius: Float, lobes: Int = 12, depth: Float = 0.06f): Path {
+    val path = Path()
+    val steps = 360
+    for (i in 0..steps) {
+        val t = i * 2 * PI / steps
+        val r = radius * (1f + depth * cos(lobes * t).toFloat())
+        val x = cx + r * cos(t).toFloat()
+        val y = cy + r * sin(t).toFloat()
+        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    }
+    path.close()
+    return path
+}
+
+@Composable
+private fun TimeChip(text: String) {
+    Surface(
+        shape = RoundedCornerShape(percent = 50),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
+    ) {
+        Text(
+            text,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary
+        )
+    }
+}
+
+@Composable
+private fun SideButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.secondary,
+        modifier = Modifier.size(80.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                icon,
+                contentDescription = label,
+                tint = androidx.compose.ui.graphics.Color.White,
+                modifier = Modifier.size(36.dp)
+            )
         }
     }
 }
@@ -241,21 +357,17 @@ private fun WavySeekBar(position: Long, duration: Long, playing: Boolean, onSeek
         val taper = 8.dp.toPx()
         val stroke = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round)
 
-        // Ujung kiri gelombang dikerucutkan agar menyambung ke titik awal.
-        // Ujung kanan dibiarkan penuh karena sudah tertutup thumb.
         fun waveY(x: Float): Float {
             val envelope = ((x - trackStart) / taper).coerceIn(0f, 1f)
             return baseline + sin((x / waveLength * 2 * PI + phase).toDouble()).toFloat() * amplitude * envelope
         }
 
-        // Titik awal di kiri
         drawCircle(
             color = progressColor,
             radius = 3.dp.toPx(),
-            center = androidx.compose.ui.geometry.Offset(trackStart, baseline)
+            center = Offset(trackStart, baseline)
         )
 
-        // Bagian yang sudah diputar: bergelombang dari titik awal sampai thumb
         if (progressX > trackStart) {
             val wavePath = Path().apply { moveTo(trackStart, waveY(trackStart)) }
             var x = trackStart
@@ -266,29 +378,26 @@ private fun WavySeekBar(position: Long, duration: Long, playing: Boolean, onSeek
             drawPath(wavePath, color = progressColor, style = stroke)
         }
 
-        // Bagian yang belum diputar: garis datar
         if (progressX < trackEnd) {
             drawLine(
                 color = trackColor,
-                start = androidx.compose.ui.geometry.Offset(progressX, baseline),
-                end = androidx.compose.ui.geometry.Offset(trackEnd, baseline),
+                start = Offset(progressX, baseline),
+                end = Offset(trackEnd, baseline),
                 strokeWidth = 4.dp.toPx(),
                 cap = StrokeCap.Round
             )
         }
 
-        // Thumb: lingkaran yang diam di garis tengah
         drawCircle(
             color = progressColor,
             radius = 7.dp.toPx(),
-            center = androidx.compose.ui.geometry.Offset(progressX, baseline)
+            center = Offset(progressX, baseline)
         )
 
-        // Titik akhir di kanan
         drawCircle(
             color = endDotColor,
             radius = 2.dp.toPx(),
-            center = androidx.compose.ui.geometry.Offset(trackEnd, baseline)
+            center = Offset(trackEnd, baseline)
         )
     }
 }
