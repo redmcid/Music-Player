@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="icon_white">#FFFFFFFF</color>
     <color name="icon_blue_bg">#FFE6FFFF</color>
     <color name="icon_blue_badge">#FFC0DAFF</color>
     <color name="icon_blue_note">#FF4385F5</color>
