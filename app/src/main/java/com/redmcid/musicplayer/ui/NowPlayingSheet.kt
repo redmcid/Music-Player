@@ -238,10 +238,15 @@ private fun WavySeekBar(position: Long, duration: Long, playing: Boolean, onSeek
         val progressX = trackStart + (trackEnd - trackStart) * progress
         val waveLength = 36.dp.toPx()
         val sampleStep = 2.dp.toPx()
+        val taper = 8.dp.toPx()
         val stroke = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round)
 
-        fun waveY(x: Float): Float =
-            baseline + sin((x / waveLength * 2 * PI + phase).toDouble()).toFloat() * amplitude
+        // Ujung kiri gelombang dikerucutkan agar menyambung ke titik awal.
+        // Ujung kanan dibiarkan penuh karena sudah tertutup thumb.
+        fun waveY(x: Float): Float {
+            val envelope = ((x - trackStart) / taper).coerceIn(0f, 1f)
+            return baseline + sin((x / waveLength * 2 * PI + phase).toDouble()).toFloat() * amplitude * envelope
+        }
 
         // Titik awal di kiri
         drawCircle(
