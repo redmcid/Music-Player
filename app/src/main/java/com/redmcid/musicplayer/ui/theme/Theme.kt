@@ -3,6 +3,7 @@ package com.redmcid.musicplayer.ui.theme
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -18,6 +19,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import com.redmcid.musicplayer.R
 import com.redmcid.musicplayer.data.AppPreferences
 import com.redmcid.musicplayer.data.PlayerSettings
 import java.time.Duration
@@ -53,6 +58,11 @@ private val palettes = mapOf(
         Color(0xFFF4F4F4), Color(0xFFD4D4D4), Color(0xFFAAAAAA), Color(0xFF2E2E2E),
         Color(0xFF141414), Color(0xFF333333), Color(0xFF5B5B5B), Color(0xFFE0E0E0)
     )
+)
+
+private val GoogleSansFamily = FontFamily(
+    Font(R.font.google_sans_regular, FontWeight.Normal),
+    Font(R.font.google_sans_bold, FontWeight.Bold)
 )
 
 @Composable
@@ -98,8 +108,27 @@ fun MusicPlayerTheme(content: @Composable () -> Unit) {
         val palette = palettes[settings.palette] ?: palettes.getValue("blue")
         palette.colorScheme(dark)
     }
-    MaterialTheme(colorScheme = colors, content = content)
+    val typography = if (settings.fontMode == "google") Typography().withFamily(GoogleSansFamily) else Typography()
+    MaterialTheme(colorScheme = colors, typography = typography, content = content)
 }
+
+private fun Typography.withFamily(family: FontFamily): Typography = Typography(
+    displayLarge = displayLarge.copy(fontFamily = family),
+    displayMedium = displayMedium.copy(fontFamily = family),
+    displaySmall = displaySmall.copy(fontFamily = family),
+    headlineLarge = headlineLarge.copy(fontFamily = family),
+    headlineMedium = headlineMedium.copy(fontFamily = family),
+    headlineSmall = headlineSmall.copy(fontFamily = family),
+    titleLarge = titleLarge.copy(fontFamily = family),
+    titleMedium = titleMedium.copy(fontFamily = family),
+    titleSmall = titleSmall.copy(fontFamily = family),
+    bodyLarge = bodyLarge.copy(fontFamily = family),
+    bodyMedium = bodyMedium.copy(fontFamily = family),
+    bodySmall = bodySmall.copy(fontFamily = family),
+    labelLarge = labelLarge.copy(fontFamily = family),
+    labelMedium = labelMedium.copy(fontFamily = family),
+    labelSmall = labelSmall.copy(fontFamily = family)
+)
 
 private fun Palette.colorScheme(dark: Boolean) = if (dark) {
     val background = darkBackground
