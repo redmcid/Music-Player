@@ -1,4 +1,4 @@
-package com.redmcid.simplemusicplayer.ui.components // sesuaikan dengan package proyekmu
+package com.redmcid.musicplayer.ui.components // sesuaikan dengan package proyekmu
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
