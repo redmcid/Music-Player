@@ -1,8 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="icon_white">#FFFFFFFF</color>
-    <color name="icon_blue">#76A9D1</color>
-    <color name="icon_red">#E89598</color>
-    <color name="icon_green">#91B99B</color>
-    <color name="icon_mono">#45464A</color>
-    <color name="icon_dynamic">#9A8DD0</color>
+    <color name="icon_blue_bg">#FFE6FFFF</color>
+    <color name="icon_blue_badge">#FFC0DAFF</color>
+    <color name="icon_blue_note">#FF4385F5</color>
+    <color name="icon_red_bg">#FFFEEAEB</color>
+    <color name="icon_red_badge">#FFFF969A</color>
+    <color name="icon_red_note">#FFD7595A</color>
+    <color name="icon_green_bg">#FFEAFDEA</color>
+    <color name="icon_green_badge">#FFADE6B0</color>
+    <color name="icon_green_note">#FF41AA50</color>
+    <color name="icon_mono_bg">#FFF4F4F4</color>
+    <color name="icon_mono_badge">#FFD4D4D4</color>
+    <color name="icon_mono_note">#FF2E2E2E</color>
+    <color name="icon_dynamic_bg">#FFE6FFFF</color>
+    <color name="icon_dynamic_badge">#FFC0DAFF</color>
+    <color name="icon_dynamic_note">#FF4385F5</color>
 </resources>
