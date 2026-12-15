@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,20 +32,13 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -74,7 +66,6 @@ import com.redmcid.musicplayer.data.AppPreferences
 import com.redmcid.musicplayer.data.AudioRepository
 import com.redmcid.musicplayer.data.PlayerSettings
 import com.redmcid.musicplayer.data.Song
-import com.redmcid.musicplayer.service.PlaybackService
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -117,9 +108,7 @@ fun HomeScreen(controller: MediaController?) {
 
     val currentSong = songs.firstOrNull { it.id.toString() == controller?.currentMediaItem?.mediaId }
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).padding(horizontal = 22.dp)
-        ) {
+        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 22.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 24.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -167,8 +156,7 @@ fun HomeScreen(controller: MediaController?) {
                 ) {
                     itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
                         SongRow(song, isCurrent = currentSong?.id == song.id, onClick = {
-                            val mediaItems = songs.map { it.asMediaItem() }
-                            controller?.setMediaItems(mediaItems, index, 0L)
+                            controller?.setMediaItems(songs.map { it.asMediaItem() }, index, 0L)
                             controller?.prepare()
                             controller?.play()
                         })
@@ -199,6 +187,7 @@ fun HomeScreen(controller: MediaController?) {
             onDismiss = { showSettings = false },
             onTheme = { scope.launch { preferences.setThemeMode(it) } },
             onPalette = { scope.launch { preferences.setPalette(it) } },
+            onFont = { scope.launch { preferences.setFontMode(it) } },
             onFlexMode = { scope.launch { preferences.setFlexMode(it) } },
             onDarkStart = { scope.launch { preferences.setDarkStartMinutes(it) } },
             onDarkEnd = { scope.launch { preferences.setDarkEndMinutes(it) } },
@@ -282,179 +271,6 @@ private fun MiniPlayerBar(song: Song, playing: Boolean, onExpand: () -> Unit, on
     }
 }
 
-@Composable
-private fun SettingsDialog(
-    settings: PlayerSettings,
-    selectedLanguage: String,
-    onDismiss: () -> Unit,
-    onTheme: (String) -> Unit,
-    onPalette: (String) -> Unit,
-    onFlexMode: (Boolean) -> Unit,
-    onDarkStart: (Int) -> Unit,
-    onDarkEnd: (Int) -> Unit,
-    onIcon: (String) -> Unit,
-    onLanguage: (String) -> Unit
-) {
-    var showStartPicker by remember { mutableStateOf(false) }
-    var showEndPicker by remember { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.display_settings)) },
-        text = {
-            LazyColumn {
-                item { SettingGroupTitle(stringResource(R.string.theme_mode)) }
-                item { ChoiceRow(stringResource(R.string.system_default), settings.themeMode == "system") { onTheme("system") } }
-                item { ChoiceRow(stringResource(R.string.light), settings.themeMode == "light") { onTheme("light") } }
-                item { ChoiceRow(stringResource(R.string.dark), settings.themeMode == "dark") { onTheme("dark") } }
-                item { ChoiceRow(stringResource(R.string.auto_dark_mode), settings.themeMode == "auto") { onTheme("auto") } }
-                if (settings.themeMode == "auto") {
-                    item {
-                        SettingToggleRow(
-                            title = stringResource(R.string.flex_mode),
-                            description = stringResource(R.string.flex_mode_description),
-                            checked = settings.flexMode,
-                            onCheckedChange = onFlexMode
-                        )
-                    }
-                    if (settings.flexMode) {
-                        item {
-                            SettingTimeRow(
-                                label = stringResource(R.string.start_time),
-                                minutes = settings.darkStartMinutes,
-                                onClick = { showStartPicker = true }
-                            )
-                        }
-                        item {
-                            SettingTimeRow(
-                                label = stringResource(R.string.end_time),
-                                minutes = settings.darkEndMinutes,
-                                onClick = { showEndPicker = true }
-                            )
-                        }
-                    }
-                }
-                item { SettingGroupTitle(stringResource(R.string.color_palette)) }
-                item { ChoiceRow(stringResource(R.string.palette_blue), settings.palette == "blue") { onPalette("blue") } }
-                item { ChoiceRow(stringResource(R.string.palette_red), settings.palette == "red") { onPalette("red") } }
-                item { ChoiceRow(stringResource(R.string.palette_green), settings.palette == "green") { onPalette("green") } }
-                item { ChoiceRow(stringResource(R.string.palette_mono), settings.palette == "mono") { onPalette("mono") } }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    item { ChoiceRow(stringResource(R.string.dynamic_color), settings.palette == "dynamic") { onPalette("dynamic") } }
-                }
-                item { SettingGroupTitle(stringResource(R.string.app_icon)) }
-                item { ChoiceRow(stringResource(R.string.icon_blue), settings.appIcon == "blue") { onIcon("blue") } }
-                item { ChoiceRow(stringResource(R.string.icon_red), settings.appIcon == "red") { onIcon("red") } }
-                item { ChoiceRow(stringResource(R.string.icon_green), settings.appIcon == "green") { onIcon("green") } }
-                item { ChoiceRow(stringResource(R.string.icon_mono), settings.appIcon == "mono") { onIcon("mono") } }
-                item { ChoiceRow(stringResource(R.string.icon_dynamic), settings.appIcon == "dynamic") { onIcon("dynamic") } }
-                item { SettingGroupTitle(stringResource(R.string.language)) }
-                item { ChoiceRow(stringResource(R.string.system_default), selectedLanguage.isBlank()) { onLanguage("") } }
-                item { ChoiceRow(stringResource(R.string.language_english), selectedLanguage == "en") { onLanguage("en") } }
-                item { ChoiceRow(stringResource(R.string.language_indonesian), selectedLanguage == "in") { onLanguage("in") } }
-                item { ChoiceRow(stringResource(R.string.language_malay), selectedLanguage == "ms") { onLanguage("ms") } }
-                item { ChoiceRow(stringResource(R.string.language_japanese), selectedLanguage == "ja") { onLanguage("ja") } }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } }
-    )
-    if (showStartPicker) {
-        ScheduleTimeDialog(
-            title = stringResource(R.string.start_time),
-            initialMinutes = settings.darkStartMinutes,
-            onDismiss = { showStartPicker = false },
-            onConfirm = {
-                onDarkStart(it)
-                showStartPicker = false
-            }
-        )
-    }
-    if (showEndPicker) {
-        ScheduleTimeDialog(
-            title = stringResource(R.string.end_time),
-            initialMinutes = settings.darkEndMinutes,
-            onDismiss = { showEndPicker = false },
-            onConfirm = {
-                onDarkEnd(it)
-                showEndPicker = false
-            }
-        )
-    }
-}
-
-@Composable
-private fun SettingToggleRow(
-    title: String,
-    description: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        Modifier.fillMaxWidth().clickable { onCheckedChange(!checked) }.padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f).padding(end = 8.dp)) {
-            Text(title)
-            Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
-    }
-}
-
-@Composable
-private fun SettingTimeRow(label: String, minutes: Int, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(label)
-        TextButton(onClick = onClick) {
-            Text("%02d:%02d".format(java.util.Locale.ROOT, minutes / 60, minutes % 60))
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ScheduleTimeDialog(
-    title: String,
-    initialMinutes: Int,
-    onDismiss: () -> Unit,
-    onConfirm: (Int) -> Unit
-) {
-    val state = rememberTimePickerState(
-        initialHour = initialMinutes / 60,
-        initialMinute = initialMinutes % 60,
-        is24Hour = true
-    )
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { TimePicker(state = state) },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(state.hour * 60 + state.minute) }) {
-                Text(stringResource(R.string.save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-        }
-    )
-}
-
-@Composable
-private fun SettingGroupTitle(title: String) {
-    Text(title, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
-}
-
-@Composable
-private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        RadioButton(selected = selected, onClick = onClick)
-        Text(label, modifier = Modifier.padding(start = 4.dp))
-    }
-}
-
 private fun Song.asMediaItem(): MediaItem = MediaItem.Builder()
     .setMediaId(id.toString())
     .setUri(uri)
@@ -474,10 +290,7 @@ private fun hasAudioPermission(context: android.content.Context): Boolean {
     } else {
         Manifest.permission.READ_EXTERNAL_STORAGE
     }
-    return ContextCompat.checkSelfPermission(
-        context,
-        permission
-    ) == PackageManager.PERMISSION_GRANTED
+    return ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 }
 
 private fun setLauncherIcon(context: android.content.Context, icon: String) {
