@@ -15,6 +15,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import com.redmcid.musicplayer.data.AppPreferences
 import com.redmcid.musicplayer.data.PlayerSettings
@@ -94,27 +96,87 @@ fun MusicPlayerTheme(content: @Composable () -> Unit) {
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else {
         val palette = palettes[settings.palette] ?: palettes.getValue("blue")
-        if (dark) {
-            darkColorScheme(
-                primary = palette.darkPrimary,
-                onPrimary = palette.darkBackground,
-                primaryContainer = palette.darkContainer,
-                background = palette.darkBackground,
-                secondary = palette.darkSecondary,
-                tertiary = palette.darkSecondary
-            )
-        } else {
-            lightColorScheme(
-                primary = palette.lightPrimary,
-                onPrimary = Color.White,
-                primaryContainer = palette.lightContainer,
-                background = palette.lightBackground,
-                secondary = palette.lightSecondary,
-                tertiary = palette.lightSecondary
-            )
-        }
+        palette.colorScheme(dark)
     }
     MaterialTheme(colorScheme = colors, content = content)
+}
+
+private fun Palette.colorScheme(dark: Boolean) = if (dark) {
+    val background = darkBackground
+    val container = darkContainer
+    val onSurface = Color(0xFFF5F5F5)
+    val onSurfaceVariant = Color(0xFFD6D6D6)
+    darkColorScheme(
+        primary = darkPrimary,
+        onPrimary = background,
+        primaryContainer = container,
+        onPrimaryContainer = onSurface,
+        inversePrimary = lightPrimary,
+        secondary = darkSecondary,
+        onSecondary = Color.White,
+        secondaryContainer = container,
+        onSecondaryContainer = onSurface,
+        tertiary = darkSecondary,
+        onTertiary = Color.White,
+        tertiaryContainer = container,
+        onTertiaryContainer = onSurface,
+        background = background,
+        onBackground = onSurface,
+        surface = background,
+        onSurface = onSurface,
+        surfaceVariant = lerp(background, container, 0.6f),
+        onSurfaceVariant = onSurfaceVariant,
+        surfaceTint = darkPrimary,
+        inverseSurface = lightBackground,
+        inverseOnSurface = Color(0xFF171717),
+        outline = darkSecondary,
+        outlineVariant = lerp(background, container, 0.8f),
+        surfaceDim = background,
+        surfaceBright = lerp(background, container, 0.2f),
+        surfaceContainerLowest = background,
+        surfaceContainerLow = lerp(background, container, 0.25f),
+        surfaceContainer = lerp(background, container, 0.4f),
+        surfaceContainerHigh = lerp(background, container, 0.6f),
+        surfaceContainerHighest = lerp(background, container, 0.8f)
+    )
+} else {
+    val background = lightBackground
+    val container = lightContainer
+    val onSurface = Color(0xFF171717)
+    val onSurfaceVariant = Color(0xFF454545)
+    lightColorScheme(
+        primary = lightPrimary,
+        onPrimary = if (lightPrimary.luminance() < 0.18f) Color.White else onSurface,
+        primaryContainer = container,
+        onPrimaryContainer = onSurface,
+        inversePrimary = darkPrimary,
+        secondary = lightSecondary,
+        onSecondary = onSurface,
+        secondaryContainer = container,
+        onSecondaryContainer = onSurface,
+        tertiary = lightSecondary,
+        onTertiary = onSurface,
+        tertiaryContainer = container,
+        onTertiaryContainer = onSurface,
+        background = background,
+        onBackground = onSurface,
+        surface = background,
+        onSurface = onSurface,
+        surfaceVariant = lerp(background, container, 0.6f),
+        onSurfaceVariant = onSurfaceVariant,
+        surfaceTint = lightPrimary,
+        inverseSurface = darkBackground,
+        inverseOnSurface = Color.White,
+        outline = lightSecondary,
+        outlineVariant = lerp(background, container, 0.8f),
+        surfaceDim = background,
+        surfaceBright = lerp(background, container, 0.1f),
+        surfaceContainerLowest = background,
+        surfaceContainerLow = lerp(background, container, 0.25f),
+        surfaceContainer = lerp(background, container, 0.4f),
+        surfaceContainerHigh = lerp(background, container, 0.6f),
+        surfaceContainerHighest = lerp(background, container, 0.8f)
+    )
 }
 
 private fun isDarkTime(time: LocalTime, start: LocalTime, end: LocalTime): Boolean = when {
