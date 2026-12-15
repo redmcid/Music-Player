@@ -50,8 +50,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -235,10 +233,10 @@ private fun WavySeekBar(position: Long, duration: Long, playing: Boolean, onSeek
             x = nextX
         }
         val thumbY = baseline + sin((progressX / waveLength * 2 * PI + phase).toDouble()).toFloat() * amplitude
-        drawRoundRect(
+        drawCircle(
             color = progressColor,
             radius = 7.dp.toPx(),
-            center = androidx.compose.ui.geometry.Offset(progressX, baseline)
+            center = androidx.compose.ui.geometry.Offset(progressX, thumbY)
         )
         drawCircle(
             color = endDotColor,
