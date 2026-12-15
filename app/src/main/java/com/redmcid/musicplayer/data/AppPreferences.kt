@@ -14,6 +14,7 @@ data class PlayerSettings(
     val themeMode: String = "system",
     val palette: String = "blue",
     val appIcon: String = "blue",
+    val fontMode: String = "system",
     val flexMode: Boolean = false,
     val darkStartMinutes: Int = 18 * 60,
     val darkEndMinutes: Int = 6 * 60
@@ -25,6 +26,7 @@ class AppPreferences(private val context: Context) {
             themeMode = preferences[stringPreferencesKey("theme_mode")] ?: "system",
             palette = preferences[stringPreferencesKey("palette")] ?: "blue",
             appIcon = preferences[stringPreferencesKey("app_icon")] ?: "blue",
+            fontMode = preferences[stringPreferencesKey("font_mode")] ?: "system",
             flexMode = preferences[booleanPreferencesKey("flex_mode")] ?: false,
             darkStartMinutes = preferences[intPreferencesKey("dark_start_minutes")] ?: 18 * 60,
             darkEndMinutes = preferences[intPreferencesKey("dark_end_minutes")] ?: 6 * 60
@@ -41,6 +43,10 @@ class AppPreferences(private val context: Context) {
 
     suspend fun setAppIcon(value: String) {
         context.settingsStore.edit { it[stringPreferencesKey("app_icon")] = value }
+    }
+
+    suspend fun setFontMode(value: String) {
+        context.settingsStore.edit { it[stringPreferencesKey("font_mode")] = value }
     }
 
     suspend fun setFlexMode(value: Boolean) {
