@@ -1,17 +1,20 @@
 package com.redmcid.musicplayer.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.input.pointer.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,9 +40,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.redmcid.musicplayer.R
 import com.redmcid.musicplayer.data.Song
+import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -82,6 +88,21 @@ fun NowPlayingSheet(
     onSeek: (Long) -> Unit
 ) {
     var hasArtwork by remember(song.artworkUri) { mutableStateOf(false) }
+    // Posisi saat jari sedang menggeser, dan posisi sementara setelah dilepas
+    // sampai pemutar menyusul, supaya thumb tidak melompat balik
+    var scrubFraction by remember { mutableStateOf<Float?>(null) }
+    var pendingFraction by remember { mutableStateOf<Float?>(null) }
+    val playbackFraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+    val shownFraction = scrubFraction ?: pendingFraction ?: playbackFraction
+    val shownMs = if (duration > 0) (shownFraction * duration).toLong() else position
+
+    LaunchedEffect(pendingFraction) {
+        if (pendingFraction != null) {
+            delay(1200)
+            pendingFraction = null
+        }
+    }
+
     BackHandler(onBack = onDismiss)
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
@@ -162,9 +183,19 @@ fun NowPlayingSheet(
             }
 
             Spacer(Modifier.height(20.dp))
-            WavySeekBar(position = position, duration = duration, playing = playing, onSeek = onSeek)
+            WavySeekBar(
+                shownFraction = shownFraction,
+                isPlaying = playing,
+                isScrubbing = scrubFraction != null,
+                onScrubChange = { scrubFraction = it },
+                onScrubEnd = { fraction ->
+                    scrubFraction = null
+                    pendingFraction = fraction
+                    if (duration > 0) onSeek((duration * fraction).toLong())
+                }
+            )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TimeChip(formatPlayerTime(position))
+                TimeChip(formatPlayerTime(shownMs))
                 TimeChip(formatPlayerTime(duration))
             }
 
@@ -212,6 +243,121 @@ fun NowPlayingSheet(
             }
             Spacer(Modifier.height(8.dp))
         }
+    }
+}
+
+@Composable
+private fun WavySeekBar(
+    shownFraction: Float,
+    isPlaying: Boolean,
+    isScrubbing: Boolean,
+    onScrubChange: (Float) -> Unit,
+    onScrubEnd: (Float) -> Unit
+) {
+    val density = LocalDensity.current
+    val ampPx = with(density) { 4.dp.toPx() }
+    val inset = 9.dp
+
+    // Callback selalu dibaca versi terbaru, tanpa me-restart gesture saat recompose
+    val currentOnScrubChange by rememberUpdatedState(onScrubChange)
+    val currentOnScrubEnd by rememberUpdatedState(onScrubEnd)
+
+    val transition = rememberInfiniteTransition(label = "wave")
+    val animatedPhase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(animation = tween(1100, easing = LinearEasing)),
+        label = "wave phase"
+    )
+    val phase = if (isPlaying) animatedPhase else 0f
+
+    // Gelombang meredam saat digeser atau dijeda, dan kembali saat dilepas
+    val amplitude by animateFloatAsState(
+        targetValue = if (isPlaying && !isScrubbing) ampPx else 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "wave amplitude"
+    )
+
+    // Thumb membesar saat ditekan, lalu memantul saat dilepas
+    val thumbScale by animateFloatAsState(
+        targetValue = if (isScrubbing) 1.45f else 1f,
+        animationSpec = if (isScrubbing) {
+            spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium)
+        } else {
+            spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow)
+        },
+        label = "thumb scale"
+    )
+
+    val progressColor = MaterialTheme.colorScheme.primary
+    val trackColor = progressColor.copy(alpha = 0.25f)
+    val endDotColor = progressColor.copy(alpha = 0.5f)
+
+    Canvas(
+        Modifier
+            .fillMaxWidth()
+            .height(40.dp)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    val insetPx = inset.toPx()
+                    val widthPx = size.width.toFloat()
+                    fun fractionAt(x: Float): Float =
+                        ((x - insetPx) / (widthPx - insetPx * 2f)).coerceIn(0f, 1f)
+
+                    var last = fractionAt(down.position.x)
+                    currentOnScrubChange(last)
+                    drag(down.id) { change ->
+                        last = fractionAt(change.position.x)
+                        currentOnScrubChange(last)
+                    }
+                    currentOnScrubEnd(last)
+                }
+            }
+    ) {
+        val baseline = size.height / 2f
+        val insetPx = inset.toPx()
+        val trackStart = insetPx
+        val trackEnd = size.width - insetPx
+        val progressX = trackStart + (trackEnd - trackStart) * shownFraction
+        val waveLength = 36.dp.toPx()
+        val sampleStep = 2.dp.toPx()
+        val taper = 8.dp.toPx()
+        val stroke = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round)
+
+        fun waveY(x: Float): Float {
+            val envelope = ((x - trackStart) / taper).coerceIn(0f, 1f)
+            return baseline + sin((x / waveLength * 2 * PI + phase).toDouble()).toFloat() * amplitude * envelope
+        }
+
+        drawCircle(color = progressColor, radius = 3.dp.toPx(), center = Offset(trackStart, baseline))
+
+        if (progressX > trackStart) {
+            val wavePath = Path().apply { moveTo(trackStart, waveY(trackStart)) }
+            var x = trackStart
+            while (x < progressX) {
+                x = (x + sampleStep).coerceAtMost(progressX)
+                wavePath.lineTo(x, waveY(x))
+            }
+            drawPath(wavePath, color = progressColor, style = stroke)
+        }
+
+        if (progressX < trackEnd) {
+            drawLine(
+                color = trackColor,
+                start = Offset(progressX, baseline),
+                end = Offset(trackEnd, baseline),
+                strokeWidth = 4.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+        }
+
+        drawCircle(
+            color = progressColor,
+            radius = 7.dp.toPx() * thumbScale,
+            center = Offset(progressX, baseline)
+        )
+        drawCircle(color = endDotColor, radius = 2.dp.toPx(), center = Offset(trackEnd, baseline))
     }
 }
 
@@ -333,99 +479,6 @@ private fun SideButton(icon: ImageVector, label: String, shape: Shape, onClick: 
         Box(contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(32.dp))
         }
-    }
-}
-
-@Composable
-private fun WavySeekBar(position: Long, duration: Long, playing: Boolean, onSeek: (Long) -> Unit) {
-    val phase = if (playing) {
-        val transition = rememberInfiniteTransition(label = "wave")
-        val animatedPhase by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = (2f * PI).toFloat(),
-            animationSpec = infiniteRepeatable(
-                animation = tween(1100, easing = LinearEasing)
-            ),
-            label = "wave phase"
-        )
-        animatedPhase
-    } else {
-        0f
-    }
-    val density = LocalDensity.current
-    val targetAmplitude = with(density) { if (playing) 4.dp.toPx() else 0f }
-    val amplitude by animateFloatAsState(
-        targetValue = targetAmplitude,
-        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
-        label = "wave amplitude"
-    )
-    val progress = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
-    val progressColor = MaterialTheme.colorScheme.primary
-    val trackColor = progressColor.copy(alpha = 0.25f)
-    val endDotColor = progressColor.copy(alpha = 0.5f)
-    Canvas(
-        Modifier.fillMaxWidth().height(40.dp).pointerInput(duration) {
-            detectTapGestures { point ->
-                val trackInset = 9.dp.toPx()
-                if (duration > 0 && size.width > trackInset * 2f) {
-                    val fraction = ((point.x - trackInset) / (size.width - trackInset * 2f)).coerceIn(0f, 1f)
-                    onSeek((duration * fraction).toLong())
-                }
-            }
-        }
-    ) {
-        val baseline = size.height / 2f
-        val trackInset = 9.dp.toPx()
-        val trackStart = trackInset
-        val trackEnd = size.width - trackInset
-        val progressX = trackStart + (trackEnd - trackStart) * progress
-        val waveLength = 36.dp.toPx()
-        val sampleStep = 2.dp.toPx()
-        val taper = 8.dp.toPx()
-        val stroke = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round)
-
-        fun waveY(x: Float): Float {
-            val envelope = ((x - trackStart) / taper).coerceIn(0f, 1f)
-            return baseline + sin((x / waveLength * 2 * PI + phase).toDouble()).toFloat() * amplitude * envelope
-        }
-
-        drawCircle(
-            color = progressColor,
-            radius = 3.dp.toPx(),
-            center = Offset(trackStart, baseline)
-        )
-
-        if (progressX > trackStart) {
-            val wavePath = Path().apply { moveTo(trackStart, waveY(trackStart)) }
-            var x = trackStart
-            while (x < progressX) {
-                x = (x + sampleStep).coerceAtMost(progressX)
-                wavePath.lineTo(x, waveY(x))
-            }
-            drawPath(wavePath, color = progressColor, style = stroke)
-        }
-
-        if (progressX < trackEnd) {
-            drawLine(
-                color = trackColor,
-                start = Offset(progressX, baseline),
-                end = Offset(trackEnd, baseline),
-                strokeWidth = 4.dp.toPx(),
-                cap = StrokeCap.Round
-            )
-        }
-
-        drawCircle(
-            color = progressColor,
-            radius = 7.dp.toPx(),
-            center = Offset(progressX, baseline)
-        )
-
-        drawCircle(
-            color = endDotColor,
-            radius = 2.dp.toPx(),
-            center = Offset(trackEnd, baseline)
-        )
     }
 }
 
