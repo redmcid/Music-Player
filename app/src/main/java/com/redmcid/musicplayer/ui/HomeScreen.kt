@@ -7,24 +7,28 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Album
@@ -32,6 +36,7 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,6 +45,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -59,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import coil.compose.AsyncImage
 import com.redmcid.musicplayer.R
@@ -82,6 +89,8 @@ fun HomeScreen(controller: MediaController?) {
     var showPlayer by remember { mutableStateOf(false) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
+    // State reaktif: diperbarui oleh listener pemutar, bukan dibaca langsung dari controller
+    var currentMediaId by remember { mutableStateOf<String?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
     val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         Manifest.permission.READ_MEDIA_AUDIO
@@ -95,86 +104,115 @@ fun HomeScreen(controller: MediaController?) {
     LaunchedEffect(hasPermission) {
         if (hasPermission) songs = AudioRepository(context).loadSongs()
     }
+
+    DisposableEffect(controller) {
+        if (controller == null) return@DisposableEffect onDispose { }
+        currentMediaId = controller.currentMediaItem?.mediaId
+        isPlaying = controller.isPlaying
+        val listener = object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                currentMediaId = mediaItem?.mediaId
+            }
+
+            override fun onIsPlayingChanged(playing: Boolean) {
+                isPlaying = playing
+            }
+        }
+        controller.addListener(listener)
+        onDispose { controller.removeListener(listener) }
+    }
+
     LaunchedEffect(controller) {
         while (true) {
             if (controller != null) {
                 position = controller.currentPosition.coerceAtLeast(0L)
                 duration = controller.duration.takeIf { it > 0L } ?: 0L
-                isPlaying = controller.isPlaying
             }
             delay(400)
         }
     }
 
-    val currentSong = songs.firstOrNull { it.id.toString() == controller?.currentMediaItem?.mediaId }
+    val currentSong = songs.firstOrNull { it.id.toString() == currentMediaId }
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 22.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 24.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column {
-                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    Text(stringResource(R.string.your_music), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Text(stringResource(R.string.your_music), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    }
+                    IconButton(onClick = { showSettings = true }) {
+                        Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.settings))
+                    }
                 }
-                IconButton(onClick = { showSettings = true }) {
-                    Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.settings))
+
+                if (!hasPermission) {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.Rounded.Album, contentDescription = null, modifier = Modifier.size(58.dp), tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.height(16.dp))
+                            Text(stringResource(R.string.permission_title), style = MaterialTheme.typography.titleLarge)
+                            Text(stringResource(R.string.permission_message), modifier = Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Button(onClick = { permissionLauncher.launch(permission) }) { Text(stringResource(R.string.allow_access)) }
+                        }
+                    }
+                } else if (songs.isEmpty()) {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.Rounded.MusicNote, contentDescription = null, modifier = Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.height(16.dp))
+                            Text(stringResource(R.string.no_songs), style = MaterialTheme.typography.titleLarge)
+                            Text(stringResource(R.string.no_songs_hint), modifier = Modifier.padding(top = 6.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                } else {
+                    Text(
+                        stringResource(R.string.track_count, songs.size),
+                        modifier = Modifier.padding(bottom = 14.dp),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        // Ruang bawah agar lagu terakhir tidak tertutup mini-player
+                        contentPadding = PaddingValues(bottom = 104.dp)
+                    ) {
+                        itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
+                            SongRow(song, isCurrent = currentSong?.id == song.id, onClick = {
+                                // Langsung perbarui state agar mini-player muncul seketika
+                                currentMediaId = song.id.toString()
+                                isPlaying = true
+                                controller?.setMediaItems(songs.map { it.asMediaItem() }, index, 0L)
+                                controller?.prepare()
+                                controller?.play()
+                            })
+                        }
+                    }
                 }
             }
 
-            if (!hasPermission) {
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Rounded.Album, contentDescription = null, modifier = Modifier.size(58.dp), tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.height(16.dp))
-                        Text(stringResource(R.string.permission_title), style = MaterialTheme.typography.titleLarge)
-                        Text(stringResource(R.string.permission_message), modifier = Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Button(onClick = { permissionLauncher.launch(permission) }) { Text(stringResource(R.string.allow_access)) }
-                    }
-                }
-            } else if (songs.isEmpty()) {
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Rounded.MusicNote, contentDescription = null, modifier = Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.height(16.dp))
-                        Text(stringResource(R.string.no_songs), style = MaterialTheme.typography.titleLarge)
-                        Text(stringResource(R.string.no_songs_hint), modifier = Modifier.padding(top = 6.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            } else {
-                Text(
-                    stringResource(R.string.track_count, songs.size),
-                    modifier = Modifier.padding(bottom = 14.dp),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 18.dp)
-                ) {
-                    itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
-                        SongRow(song, isCurrent = currentSong?.id == song.id, onClick = {
-                            controller?.setMediaItems(songs.map { it.asMediaItem() }, index, 0L)
-                            controller?.prepare()
-                            controller?.play()
-                        })
-                    }
-                }
-                AnimatedVisibility(
-                    visible = currentSong != null && !showPlayer,
-                    enter = fadeIn(spring(dampingRatio = Spring.DampingRatioLowBouncy)),
-                    exit = fadeOut()
-                ) {
-                    currentSong?.let { song ->
-                        MiniPlayerBar(
-                            song = song,
-                            playing = isPlaying,
-                            onExpand = { showPlayer = true },
-                            onToggle = { if (isPlaying) controller?.pause() else controller?.play() }
-                        )
-                    }
+            AnimatedVisibility(
+                visible = currentSong != null && !showPlayer,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                enter = slideInVertically { it } + fadeIn(),
+                exit = slideOutVertically { it } + fadeOut()
+            ) {
+                currentSong?.let { song ->
+                    FloatingPillMiniPlayer(
+                        song = song,
+                        playing = isPlaying,
+                        onExpand = { showPlayer = true },
+                        onToggle = { if (isPlaying) controller?.pause() else controller?.play() },
+                        onNext = { controller?.seekToNextMediaItem() }
+                    )
                 }
             }
         }
@@ -251,21 +289,66 @@ private fun AlbumArtwork(song: Song, modifier: Modifier = Modifier, radius: andr
 }
 
 @Composable
-private fun MiniPlayerBar(song: Song, playing: Boolean, onExpand: () -> Unit, onToggle: () -> Unit) {
+private fun FloatingPillMiniPlayer(
+    song: Song,
+    playing: Boolean,
+    onExpand: () -> Unit,
+    onToggle: () -> Unit,
+    onNext: () -> Unit
+) {
     Surface(
-        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).clickable(onClick = onExpand),
-        shape = RoundedCornerShape(24.dp),
+        onClick = onExpand,
+        shape = RoundedCornerShape(percent = 50),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 4.dp
+        tonalElevation = 4.dp,
+        shadowElevation = 6.dp,
+        modifier = Modifier.fillMaxWidth().height(68.dp)
     ) {
-        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            AlbumArtwork(song, Modifier.size(48.dp), 15.dp)
+        Row(
+            Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AlbumArtwork(song, Modifier.size(44.dp), 22.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-                Text(song.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    song.artist.ifBlank { stringResource(R.string.unknown_artist) },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            IconButton(onClick = onToggle) {
-                Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = stringResource(if (playing) R.string.pause else R.string.play))
+            Surface(
+                onClick = onToggle,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(44.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = stringResource(if (playing) R.string.pause else R.string.play),
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            Surface(
+                onClick = onNext,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier.size(36.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Rounded.SkipNext,
+                        contentDescription = stringResource(R.string.next),
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
     }
