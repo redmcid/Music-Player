@@ -7,6 +7,9 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -89,7 +92,6 @@ fun HomeScreen(controller: MediaController?) {
     var showPlayer by remember { mutableStateOf(false) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
-    // State reaktif: diperbarui oleh listener pemutar, bukan dibaca langsung dari controller
     var currentMediaId by remember { mutableStateOf<String?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
     val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -179,12 +181,10 @@ fun HomeScreen(controller: MediaController?) {
                     LazyColumn(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
-                        // Ruang bawah agar lagu terakhir tidak tertutup mini-player
                         contentPadding = PaddingValues(bottom = 104.dp)
                     ) {
                         itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
                             SongRow(song, isCurrent = currentSong?.id == song.id, onClick = {
-                                // Langsung perbarui state agar mini-player muncul seketika
                                 currentMediaId = song.id.toString()
                                 isPlaying = true
                                 controller?.setMediaItems(songs.map { it.asMediaItem() }, index, 0L)
@@ -215,6 +215,33 @@ fun HomeScreen(controller: MediaController?) {
                     )
                 }
             }
+
+            // Now Playing ditampilkan di dalam Box yang sama, agar bisa dianimasikan
+            AnimatedVisibility(
+                visible = showPlayer && currentSong != null,
+                modifier = Modifier.fillMaxSize(),
+                enter = slideInVertically(
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ) { it } + fadeIn(animationSpec = tween(250)),
+                exit = slideOutVertically(animationSpec = tween(300)) { it } + fadeOut(animationSpec = tween(200))
+            ) {
+                currentSong?.let { song ->
+                    NowPlayingSheet(
+                        song = song,
+                        playing = isPlaying,
+                        position = position,
+                        duration = duration,
+                        onDismiss = { showPlayer = false },
+                        onToggle = { if (isPlaying) controller?.pause() else controller?.play() },
+                        onNext = { controller?.seekToNextMediaItem() },
+                        onPrevious = { controller?.seekToPreviousMediaItem() },
+                        onSeek = { controller?.seekTo(it) }
+                    )
+                }
+            }
         }
     }
 
@@ -238,19 +265,6 @@ fun HomeScreen(controller: MediaController?) {
                     androidx.core.os.LocaleListCompat.forLanguageTags(tag)
                 )
             }
-        )
-    }
-    if (showPlayer && currentSong != null) {
-        NowPlayingSheet(
-            song = currentSong,
-            playing = isPlaying,
-            position = position,
-            duration = duration,
-            onDismiss = { showPlayer = false },
-            onToggle = { if (isPlaying) controller?.pause() else controller?.play() },
-            onNext = { controller?.seekToNextMediaItem() },
-            onPrevious = { controller?.seekToPreviousMediaItem() },
-            onSeek = { controller?.seekTo(it) }
         )
     }
 }
