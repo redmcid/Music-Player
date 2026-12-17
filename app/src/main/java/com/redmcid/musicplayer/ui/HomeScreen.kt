@@ -64,13 +64,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
-import coil.compose.AsyncImage
 import com.redmcid.musicplayer.R
 import com.redmcid.musicplayer.data.AppPreferences
 import com.redmcid.musicplayer.data.AudioRepository
@@ -107,6 +107,7 @@ fun HomeScreen(controller: MediaController?) {
         if (hasPermission) songs = AudioRepository(context).loadSongs()
     }
 
+    // Analisis cover semua lagu di latar belakang, supaya thumbnail sudah pas saat ditampilkan
     val appContext = context.applicationContext
     LaunchedEffect(songs) {
         preloadCovers(appContext, songs.map { it.artworkUri })
@@ -221,7 +222,6 @@ fun HomeScreen(controller: MediaController?) {
                 }
             }
 
-            // Now Playing ditampilkan di dalam Box yang sama, agar bisa dianimasikan
             AnimatedVisibility(
                 visible = showPlayer && currentSong != null,
                 modifier = Modifier.fillMaxSize(),
@@ -291,20 +291,15 @@ private fun SongRow(song: Song, isCurrent: Boolean, onClick: () -> Unit) {
     }
 }
 
+// Semua thumbnail lewat CoverArt, supaya cara pemasangannya sama dengan Now Playing
 @Composable
-private fun AlbumArtwork(song: Song, modifier: Modifier = Modifier, radius: androidx.compose.ui.unit.Dp = 22.dp) {
-    var hasArtwork by remember(song.artworkUri) { mutableStateOf(false) }
-    Box(modifier.clip(RoundedCornerShape(radius)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-        AsyncImage(
-            model = song.artworkUri,
-            contentDescription = song.album.ifBlank { song.title },
-            modifier = Modifier.fillMaxSize(),
-            onSuccess = { hasArtwork = true }
-        )
-        if (!hasArtwork) {
-            Icon(Icons.Rounded.MusicNote, contentDescription = null, modifier = Modifier.size(26.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f))
-        }
-    }
+private fun AlbumArtwork(song: Song, modifier: Modifier = Modifier, radius: Dp = 22.dp) {
+    CoverArt(
+        data = song.artworkUri,
+        contentDescription = song.album.ifBlank { song.title },
+        modifier = modifier,
+        radius = radius
+    )
 }
 
 @Composable
