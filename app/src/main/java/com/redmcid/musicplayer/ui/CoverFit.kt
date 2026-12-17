@@ -74,39 +74,54 @@ internal suspend fun analyzeCover(context: Context, data: Any?): CoverFit? = wit
     val h = bmp.height
     if (w <= 1 || h <= 1) return@withContext CoverFit()
 
+    val aspect = w.toFloat() / h
+    // Cover hampir persegi tidak perlu diperbesar, dan tidak dianalisis
+    if (aspect in 0.9f..1.1f) return@withContext CoverFit(aspect = aspect)
+
     val stride = max(1, min(w, h) / 64)
     val margin = bmp.getPixel(0, 0)
 
     fun similar(a: Int, b: Int): Boolean =
-        abs(android.graphics.Color.red(a) - android.graphics.Color.red(b)) <= 24 &&
-            abs(android.graphics.Color.green(a) - android.graphics.Color.green(b)) <= 24 &&
-            abs(android.graphics.Color.blue(a) - android.graphics.Color.blue(b)) <= 24
+        abs(android.graphics.Color.red(a) - android.graphics.Color.red(b)) <= 32 &&
+            abs(android.graphics.Color.green(a) - android.graphics.Color.green(b)) <= 32 &&
+            abs(android.graphics.Color.blue(a) - android.graphics.Color.blue(b)) <= 32
 
-    fun rowIsMargin(y: Int): Boolean =
-        (0 until w step stride).all { similar(bmp.getPixel(it, y), margin) }
+    // Baris/kolom dianggap margin kalau hampir seluruh pikselnya mirip warna margin
+    fun rowIsMargin(y: Int): Boolean {
+        val xs = (0 until w step stride)
+        val total = xs.count()
+        return xs.count { similar(bmp.getPixel(it, y), margin) } >= total * 0.95f
+    }
 
-    fun colIsMargin(x: Int): Boolean =
-        (0 until h step stride).all { similar(bmp.getPixel(x, it), margin) }
+    fun colIsMargin(x: Int): Boolean {
+        val ys = (0 until h step stride)
+        val total = ys.count()
+        return ys.count { similar(bmp.getPixel(x, it), margin) } >= total * 0.95f
+    }
 
     var top = 0
-    while (top < h && rowIsMargin(top)) top++
     var bottom = h - 1
-    while (bottom >= top && rowIsMargin(bottom)) bottom--
     var left = 0
-    while (left < w && colIsMargin(left)) left++
     var right = w - 1
-    while (right >= left && colIsMargin(right)) right--
 
-    // Gambar berwarna sama semua, memang tidak perlu diperbesar
-    if (top > bottom || left > right) return@withContext CoverFit()
+    if (aspect > 1.1f) {
+        // Landscape: margin ada di atas dan bawah, hanya dicari di sepertiga tepi
+        while (top < h / 3 && rowIsMargin(top)) top++
+        while (bottom > h * 2 / 3 && rowIsMargin(bottom)) bottom--
+    } else {
+        // Portrait: margin ada di kiri dan kanan
+        while (left < w / 3 && colIsMargin(left)) left++
+        while (right > w * 2 / 3 && colIsMargin(right)) right--
+    }
 
     val fracH = (bottom - top + 1).toFloat() / h
     val fracW = (right - left + 1).toFloat() / w
+    val zoom = if (aspect > 1.1f) 1f / fracH else 1f / fracW
 
     CoverFit(
-        zoom = (1f / min(fracW, fracH)).coerceIn(1f, MaxCoverZoom),
+        zoom = zoom.coerceIn(1f, MaxCoverZoom),
         centerX = ((left + right + 1) / 2f) / w,
         centerY = ((top + bottom + 1) / 2f) / h,
-        aspect = w.toFloat() / h
+        aspect = aspect
     )
 }
