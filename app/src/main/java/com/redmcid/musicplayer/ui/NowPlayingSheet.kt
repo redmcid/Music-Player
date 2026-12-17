@@ -75,10 +75,7 @@ fun NowPlayingSheet(
     var frameWidthPx by remember { mutableStateOf(0f) }
 
     LaunchedEffect(song.artworkUri) {
-        fit = CoverFitCache.get(song.artworkUri)
-            ?: runCatching { analyzeCover(context, song.artworkUri) }
-                .getOrDefault(CoverFit())
-                .also { CoverFitCache.put(song.artworkUri, it) }
+        fit = getOrAnalyzeCover(context, song.artworkUri)
     }
 
     // Posisi saat jari menggeser, dan posisi sementara setelah dilepas
