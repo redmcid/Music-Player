@@ -1,10 +1,11 @@
 package com.redmcid.musicplayer.ui
 
 import android.content.Context
+import androidx.core.graphics.drawable.toBitmap
 import coil.imageLoader
 import coil.request.ImageRequest
 import coil.request.SuccessResult
-import androidx.core.graphics.drawable.toBitmap
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
@@ -21,6 +22,26 @@ internal data class CoverFit(
     val aspect: Float = 1f
 )
 
+// Hasil analisis disimpan selama aplikasi berjalan, supaya tidak dihitung ulang
+internal object CoverFitCache {
+    private val cache = ConcurrentHashMap<String, CoverFit>()
+
+    fun get(data: Any?): CoverFit? = data?.let { cache[it.toString()] }
+
+    fun put(data: Any?, fit: CoverFit) {
+        if (data != null) cache[data.toString()] = fit
+    }
+}
+
+// Menganalisis semua cover di awal, supaya saat ditampilkan hasilnya sudah siap
+internal suspend fun preloadCovers(context: Context, items: List<Any?>) {
+    for (item in items) {
+        if (item == null || CoverFitCache.get(item) != null) continue
+        val fit = runCatching { analyzeCover(context, item) }.getOrDefault(CoverFit())
+        CoverFitCache.put(item, fit)
+    }
+}
+
 // Mencari margin kosong (warna sama dengan pojok kiri-atas), lalu menghitung
 // seberapa besar cover perlu diperbesar agar margin tertutup
 internal suspend fun analyzeCover(context: Context, data: Any?): CoverFit = withContext(Dispatchers.Default) {
@@ -28,6 +49,7 @@ internal suspend fun analyzeCover(context: Context, data: Any?): CoverFit = with
 
     val request = ImageRequest.Builder(context)
         .data(data)
+        .size(128)
         .allowHardware(false)
         .build()
     val result = context.imageLoader.execute(request) as? SuccessResult
