@@ -6,6 +6,7 @@ import coil.imageLoader
 import coil.request.ImageRequest
 import coil.request.SuccessResult
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
@@ -22,7 +23,7 @@ internal data class CoverFit(
     val aspect: Float = 1f
 )
 
-// Hasil analisis disimpan selama aplikasi berjalan, supaya tidak dihitung ulang
+// Hasil analisis disimpan selama aplikasi berjalan
 internal object CoverFitCache {
     private val cache = ConcurrentHashMap<String, CoverFit>()
 
@@ -33,12 +34,28 @@ internal object CoverFitCache {
     }
 }
 
+// Mengambil dari cache, atau menganalisis lalu menyimpannya.
+// Kalau dibatalkan (misalnya item keluar layar saat digulir) atau gagal,
+// hasilnya TIDAK disimpan, supaya tidak tersimpan sebagai "tanpa margin" permanen.
+internal suspend fun getOrAnalyzeCover(context: Context, data: Any?): CoverFit {
+    CoverFitCache.get(data)?.let { return it }
+    if (data == null) return CoverFit()
+
+    val fit = try {
+        analyzeCover(context, data)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        return CoverFit()
+    }
+    CoverFitCache.put(data, fit)
+    return fit
+}
+
 // Menganalisis semua cover di awal, supaya saat ditampilkan hasilnya sudah siap
 internal suspend fun preloadCovers(context: Context, items: List<Any?>) {
     for (item in items) {
-        if (item == null || CoverFitCache.get(item) != null) continue
-        val fit = runCatching { analyzeCover(context, item) }.getOrDefault(CoverFit())
-        CoverFitCache.put(item, fit)
+        if (item != null) getOrAnalyzeCover(context, item)
     }
 }
 
