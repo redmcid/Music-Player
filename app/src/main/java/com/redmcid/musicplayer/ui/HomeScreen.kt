@@ -107,6 +107,11 @@ fun HomeScreen(controller: MediaController?) {
         if (hasPermission) songs = AudioRepository(context).loadSongs()
     }
 
+    val appContext = context.applicationContext
+    LaunchedEffect(songs) {
+        preloadCovers(appContext, songs.map { it.artworkUri })
+    }
+
     DisposableEffect(controller) {
         if (controller == null) return@DisposableEffect onDispose { }
         currentMediaId = controller.currentMediaItem?.mediaId
