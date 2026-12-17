@@ -69,11 +69,16 @@ fun NowPlayingSheet(
 ) {
     val context = LocalContext.current
     var hasArtwork by remember(song.artworkUri) { mutableStateOf(false) }
-    var fit by remember(song.artworkUri) { mutableStateOf(CoverFit()) }
+    var fit by remember(song.artworkUri) {
+        mutableStateOf(CoverFitCache.get(song.artworkUri) ?: CoverFit())
+    }
     var frameWidthPx by remember { mutableStateOf(0f) }
 
     LaunchedEffect(song.artworkUri) {
-        fit = analyzeCover(context, song.artworkUri)
+        fit = CoverFitCache.get(song.artworkUri)
+            ?: runCatching { analyzeCover(context, song.artworkUri) }
+                .getOrDefault(CoverFit())
+                .also { CoverFitCache.put(song.artworkUri, it) }
     }
 
     // Posisi saat jari menggeser, dan posisi sementara setelah dilepas
