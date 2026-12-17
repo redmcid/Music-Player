@@ -23,7 +23,7 @@ internal data class CoverFit(
     val aspect: Float = 1f
 )
 
-// Hasil analisis disimpan selama aplikasi berjalan
+// Hasil analisis yang berhasil disimpan selama aplikasi berjalan
 internal object CoverFitCache {
     private val cache = ConcurrentHashMap<String, CoverFit>()
 
@@ -35,8 +35,7 @@ internal object CoverFitCache {
 }
 
 // Mengambil dari cache, atau menganalisis lalu menyimpannya.
-// Kalau dibatalkan (misalnya item keluar layar saat digulir) atau gagal,
-// hasilnya TIDAK disimpan, supaya tidak tersimpan sebagai "tanpa margin" permanen.
+// Kalau gagal atau dibatalkan, hasilnya TIDAK disimpan, sehingga dicoba lagi nanti.
 internal suspend fun getOrAnalyzeCover(context: Context, data: Any?): CoverFit {
     CoverFitCache.get(data)?.let { return it }
     if (data == null) return CoverFit()
@@ -46,8 +45,10 @@ internal suspend fun getOrAnalyzeCover(context: Context, data: Any?): CoverFit {
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        return CoverFit()
+        null
     }
+    if (fit == null) return CoverFit()
+
     CoverFitCache.put(data, fit)
     return fit
 }
@@ -59,18 +60,15 @@ internal suspend fun preloadCovers(context: Context, items: List<Any?>) {
     }
 }
 
-// Mencari margin kosong (warna sama dengan pojok kiri-atas), lalu menghitung
-// seberapa besar cover perlu diperbesar agar margin tertutup
-internal suspend fun analyzeCover(context: Context, data: Any?): CoverFit = withContext(Dispatchers.Default) {
-    if (data == null) return@withContext CoverFit()
-
+// Mengembalikan null kalau gambar tidak bisa dibaca, supaya tidak disimpan
+internal suspend fun analyzeCover(context: Context, data: Any?): CoverFit? = withContext(Dispatchers.Default) {
     val request = ImageRequest.Builder(context)
         .data(data)
         .size(128)
         .allowHardware(false)
         .build()
     val result = context.imageLoader.execute(request) as? SuccessResult
-        ?: return@withContext CoverFit()
+        ?: return@withContext null
     val bmp = result.drawable.toBitmap()
     val w = bmp.width
     val h = bmp.height
@@ -99,7 +97,7 @@ internal suspend fun analyzeCover(context: Context, data: Any?): CoverFit = with
     var right = w - 1
     while (right >= left && colIsMargin(right)) right--
 
-    // Gambar berwarna sama semua, tidak perlu diperbesar
+    // Gambar berwarna sama semua, memang tidak perlu diperbesar
     if (top > bottom || left > right) return@withContext CoverFit()
 
     val fracH = (bottom - top + 1).toFloat() / h
