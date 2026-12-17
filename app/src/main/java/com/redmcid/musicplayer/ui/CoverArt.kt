@@ -36,15 +36,13 @@ fun CoverArt(
     iconSize: Dp = 26.dp
 ) {
     val context = LocalContext.current
-    // Ambil dari cache dulu, jadi langsung pas tanpa menunggu analisis
+    // Ambil dari cache dulu, jadi langsung pas kalau sudah pernah dianalisis
     var fit by remember(data) { mutableStateOf(CoverFitCache.get(data) ?: CoverFit()) }
     var frameWidthPx by remember { mutableStateOf(0f) }
     var hasArtwork by remember(data) { mutableStateOf(false) }
 
     LaunchedEffect(data) {
-        fit = CoverFitCache.get(data) ?: runCatching { analyzeCover(context, data) }
-            .getOrDefault(CoverFit())
-            .also { CoverFitCache.put(data, it) }
+        fit = getOrAnalyzeCover(context, data)
     }
 
     Box(
