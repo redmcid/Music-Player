@@ -3,4 +3,5 @@
     <string name="font_title">Font</string>
     <string name="font_system">System Default</string>
     <string name="font_google">Google Sans</string>
+    <string name="dynamic_min_android">Requires Android 12 or higher</string>
 </resources>
