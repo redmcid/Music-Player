@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="visualizer_title">ビジュアライザー</string>
+    <string name="visualizer_gif_title">GIFバナー</string>
+    <string name="visualizer_gif_desc">曲のバナーでGIFアニメーションを繰り返し再生</string>
+    <string name="visualizer_rosette_title">ロゼット・レコードスピン</string>
+    <string name="visualizer_rosette_desc">音楽のテンポに合わせてロゼットのロゴを回転</string>
+    <string name="visualizer_wave_title">オーディオ反応ウェーブ</string>
+    <string name="visualizer_wave_desc">曲の強弱に合わせて波の高さが変わります</string>
+</resources>
