@@ -17,7 +17,10 @@ data class PlayerSettings(
     val fontMode: String = "system",
     val flexMode: Boolean = false,
     val darkStartMinutes: Int = 18 * 60,
-    val darkEndMinutes: Int = 6 * 60
+    val darkEndMinutes: Int = 6 * 60,
+    val enableGifBanner: Boolean = true,
+    val enableRosetteSpin: Boolean = true,
+    val enableReactiveWave: Boolean = true
 )
 
 class AppPreferences(private val context: Context) {
@@ -29,7 +32,10 @@ class AppPreferences(private val context: Context) {
             fontMode = preferences[stringPreferencesKey("font_mode")] ?: "system",
             flexMode = preferences[booleanPreferencesKey("flex_mode")] ?: false,
             darkStartMinutes = preferences[intPreferencesKey("dark_start_minutes")] ?: 18 * 60,
-            darkEndMinutes = preferences[intPreferencesKey("dark_end_minutes")] ?: 6 * 60
+            darkEndMinutes = preferences[intPreferencesKey("dark_end_minutes")] ?: 6 * 60,
+            enableGifBanner = preferences[booleanPreferencesKey("enable_gif_banner")] ?: true,
+            enableRosetteSpin = preferences[booleanPreferencesKey("enable_rosette_spin")] ?: true,
+            enableReactiveWave = preferences[booleanPreferencesKey("enable_reactive_wave")] ?: true
         )
     }
 
@@ -59,5 +65,17 @@ class AppPreferences(private val context: Context) {
 
     suspend fun setDarkEndMinutes(value: Int) {
         context.settingsStore.edit { it[intPreferencesKey("dark_end_minutes")] = value }
+    }
+
+    suspend fun setEnableGifBanner(value: Boolean) {
+        context.settingsStore.edit { it[booleanPreferencesKey("enable_gif_banner")] = value }
+    }
+
+    suspend fun setEnableRosetteSpin(value: Boolean) {
+        context.settingsStore.edit { it[booleanPreferencesKey("enable_rosette_spin")] = value }
+    }
+
+    suspend fun setEnableReactiveWave(value: Boolean) {
+        context.settingsStore.edit { it[booleanPreferencesKey("enable_reactive_wave")] = value }
     }
 }
