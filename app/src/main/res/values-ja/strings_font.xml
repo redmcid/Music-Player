@@ -3,4 +3,5 @@
     <string name="font_title">フォント</string>
     <string name="font_system">システム標準</string>
     <string name="font_google">Google Sans</string>
+    <string name="dynamic_min_android">Android 12 以上が必要です</string>
 </resources>
