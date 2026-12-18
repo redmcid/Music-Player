@@ -3,4 +3,5 @@
     <string name="font_title">Fon</string>
     <string name="font_system">Lalai Sistem</string>
     <string name="font_google">Google Sans</string>
+    <string name="dynamic_min_android">Memerlukan Android 12 ke atas</string>
 </resources>
