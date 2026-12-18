@@ -23,13 +23,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.redmcid.musicplayer.R
+import com.redmcid.musicplayer.data.AppPreferences
 import com.redmcid.musicplayer.data.PlayerSettings
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsDialog(
@@ -45,15 +49,35 @@ fun SettingsDialog(
     onIcon: (String) -> Unit,
     onLanguage: (String) -> Unit
 ) {
+    val context = LocalContext.current
+    val preferences = remember(context) { AppPreferences(context) }
+    val visualScope = rememberCoroutineScope()
     var showStartPicker by remember { mutableStateOf(false) }
     var showEndPicker by remember { mutableStateOf(false) }
-    val palettes = buildList<Pair<String, Int>> {
-        add("blue" to R.string.palette_blue)
-        add("red" to R.string.palette_red)
-        add("green" to R.string.palette_green)
-        add("mono" to R.string.palette_mono)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add("dynamic" to R.string.dynamic_color)
+    var showDynamicWarning by remember { mutableStateOf(false) }
+    val supportsDynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+    // Dynamic selalu tampil. Di Android di bawah 12, pilihan tidak disimpan
+    // dan pengaturan sebelumnya tetap dipakai.
+    fun pick(key: String, apply: (String) -> Unit) {
+        if (key == "dynamic" && !supportsDynamic) showDynamicWarning = true else apply(key)
     }
+
+    val palettes = listOf(
+        "blue" to R.string.palette_blue,
+        "red" to R.string.palette_red,
+        "green" to R.string.palette_green,
+        "mono" to R.string.palette_mono,
+        "dynamic" to R.string.dynamic_color
+    )
+    val icons = listOf(
+        "blue" to R.string.icon_blue,
+        "red" to R.string.icon_red,
+        "green" to R.string.icon_green,
+        "mono" to R.string.icon_mono,
+        "dynamic" to R.string.icon_dynamic
+    )
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.display_settings)) },
@@ -85,22 +109,41 @@ fun SettingsDialog(
                         }
                     }
                 }
-                choiceGroup(R.string.color_palette, settings.palette, palettes, onPalette)
+                choiceGroup(R.string.color_palette, settings.palette, palettes) { pick(it, onPalette) }
                 choiceGroup(
                     R.string.font_title, settings.fontMode, listOf(
                         "system" to R.string.font_system,
                         "google" to R.string.font_google
                     ), onFont
                 )
-                choiceGroup(
-                    R.string.app_icon, settings.appIcon, listOf(
-                        "blue" to R.string.icon_blue,
-                        "red" to R.string.icon_red,
-                        "green" to R.string.icon_green,
-                        "mono" to R.string.icon_mono,
-                        "dynamic" to R.string.icon_dynamic
-                    ), onIcon
-                )
+
+                item { SettingGroupTitle(stringResource(R.string.visualizer_title)) }
+                item {
+                    SettingToggleRow(
+                        title = stringResource(R.string.visualizer_gif_title),
+                        description = stringResource(R.string.visualizer_gif_desc),
+                        checked = settings.enableGifBanner,
+                        onCheckedChange = { visualScope.launch { preferences.setEnableGifBanner(it) } }
+                    )
+                }
+                item {
+                    SettingToggleRow(
+                        title = stringResource(R.string.visualizer_rosette_title),
+                        description = stringResource(R.string.visualizer_rosette_desc),
+                        checked = settings.enableRosetteSpin,
+                        onCheckedChange = { visualScope.launch { preferences.setEnableRosetteSpin(it) } }
+                    )
+                }
+                item {
+                    SettingToggleRow(
+                        title = stringResource(R.string.visualizer_wave_title),
+                        description = stringResource(R.string.visualizer_wave_desc),
+                        checked = settings.enableReactiveWave,
+                        onCheckedChange = { visualScope.launch { preferences.setEnableReactiveWave(it) } }
+                    )
+                }
+
+                choiceGroup(R.string.app_icon, settings.appIcon, icons) { pick(it, onIcon) }
                 choiceGroup(
                     R.string.language, selectedLanguage, listOf(
                         "" to R.string.system_default,
@@ -114,6 +157,7 @@ fun SettingsDialog(
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } }
     )
+
     if (showStartPicker) {
         ScheduleTimeDialog(
             title = stringResource(R.string.start_time),
@@ -133,6 +177,15 @@ fun SettingsDialog(
             onConfirm = {
                 onDarkEnd(it)
                 showEndPicker = false
+            }
+        )
+    }
+    if (showDynamicWarning) {
+        AlertDialog(
+            onDismissRequest = { showDynamicWarning = false },
+            text = { Text(stringResource(R.string.dynamic_min_android)) },
+            confirmButton = {
+                TextButton(onClick = { showDynamicWarning = false }) { Text(stringResource(R.string.done)) }
             }
         )
     }
