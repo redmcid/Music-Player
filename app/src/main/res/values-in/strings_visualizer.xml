@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="visualizer_title">Visualizer</string>
+    <string name="visualizer_gif_title">GIF Banner</string>
+    <string name="visualizer_gif_desc">Putar animasi GIF pada banner lagu</string>
+    <string name="visualizer_rosette_title">Rosette Vinyl Spin</string>
+    <string name="visualizer_rosette_desc">Putar logo Rosette mengikuti tempo musik</string>
+    <string name="visualizer_wave_title">Audio-Reactive Wave</string>
+    <string name="visualizer_wave_desc">Tinggi gelombang progress bar mengikuti intonasi lagu</string>
+</resources>
