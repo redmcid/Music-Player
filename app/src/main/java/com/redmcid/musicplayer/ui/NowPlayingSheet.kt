@@ -29,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +52,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.redmcid.musicplayer.R
+import com.redmcid.musicplayer.data.AppPreferences
+import com.redmcid.musicplayer.data.PlayerSettings
 import com.redmcid.musicplayer.data.Song
 import kotlinx.coroutines.delay
 import kotlin.math.max
@@ -68,6 +71,9 @@ fun NowPlayingSheet(
     onSeek: (Long) -> Unit
 ) {
     val context = LocalContext.current
+    val preferences = remember(context) { AppPreferences(context) }
+    val settings by preferences.settings.collectAsState(initial = PlayerSettings())
+
     var hasArtwork by remember(song.artworkUri) { mutableStateOf(false) }
     var fit by remember(song.artworkUri) {
         mutableStateOf(CoverFitCache.get(song.artworkUri) ?: CoverFit())
@@ -143,7 +149,14 @@ fun NowPlayingSheet(
                     )
                     .clip(RoundedCornerShape(28.dp))
             ) {
-                if (!hasArtwork) FallbackArt(Modifier.fillMaxSize())
+                // Tanpa cover: tampilkan Rosette yang berputar sesuai pengaturan Visualizer
+                if (!hasArtwork) {
+                    RosetteVinyl(
+                        playing = playing,
+                        spinEnabled = settings.enableRosetteSpin,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
                 AsyncImage(
                     model = song.artworkUri,
                     contentDescription = song.album.ifBlank { song.title },
