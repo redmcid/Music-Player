@@ -18,18 +18,20 @@ import kotlinx.coroutines.flow.onEach
 
 class PlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var player: ExoPlayer? = null
+    private val energy = EnergyVisualizer()
+    // Main, karena ExoPlayer hanya boleh diakses dari thread utama
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     override fun onCreate() {
         super.onCreate()
         AppLog.init(this)
-        AppLog.d(TAG, "onCreate listener-v2")
+        AppLog.d(TAG, "onCreate visualizer-v1")
 
-        val player = ExoPlayer.Builder(this)
-            .setRenderersFactory(EnergyRenderersFactory(this, EnergyAudioProcessor()))
-            .build()
+        val exo = ExoPlayer.Builder(this).build()
+        player = exo
 
-        player.addListener(object : Player.Listener {
+        exo.addListener(object : Player.Listener {
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 AppLog.d(TAG, "playWhenReady=$playWhenReady reason=${reasonName(reason)}")
             }
@@ -41,14 +43,22 @@ class PlaybackService : MediaSessionService() {
             override fun onPlayerError(error: PlaybackException) {
                 AppLog.e(TAG, "playerError code=${error.errorCode}", error)
             }
+
+            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                AppLog.d(TAG, "session=$audioSessionId")
+                if (AudioEnergy.enabled) energy.attach(audioSessionId)
+            }
         })
 
-        mediaSession = MediaSession.Builder(this, player).build()
+        mediaSession = MediaSession.Builder(this, exo).build()
 
         AppPreferences(this).settings
             .map { it.enableRosetteSpin || it.enableReactiveWave }
             .distinctUntilChanged()
-            .onEach { AudioEnergy.enabled = it }
+            .onEach { on ->
+                AudioEnergy.enabled = on
+                if (on) energy.attach(exo.audioSessionId) else energy.release()
+            }
             .launchIn(scope)
     }
 
@@ -57,6 +67,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         AppLog.d(TAG, "onDestroy")
+        energy.release()
         scope.cancel()
         AudioEnergy.enabled = false
         mediaSession?.run {
@@ -64,6 +75,7 @@ class PlaybackService : MediaSessionService() {
             release()
         }
         mediaSession = null
+        player = null
         super.onDestroy()
     }
 
