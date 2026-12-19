@@ -1,1 +1,12 @@
-
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="debug_title">Debug</string>
+    <string name="debug_log_toggle">Record log</string>
+    <string name="debug_log_desc">Save app logs on this device, so they can be read without Logcat</string>
+    <string name="debug_view_log">View log</string>
+    <string name="debug_clear_log">Clear log</string>
+    <string name="debug_log_title">App log</string>
+    <string name="debug_copy">Copy</string>
+    <string name="debug_close">Close</string>
+    <string name="debug_empty">(log is empty)</string>
+</resources>
