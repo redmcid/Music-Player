@@ -21,8 +21,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
+import com.redmcid.musicplayer.service.AudioEnergy
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -35,26 +37,31 @@ fun RosetteVinyl(
     val background = MaterialTheme.colorScheme.primaryContainer
     val accent = MaterialTheme.colorScheme.primary
 
-    // Kecepatan (derajat per detik): 90 saat diputar, melambat mulus saat dijeda
-    val targetSpeed = if (playing && spinEnabled) 90f else 0f
-    val speed by animateFloatAsState(
-        targetValue = targetSpeed,
+    // Faktor 0..1 untuk play dan pause yang bertahap (tidak diubah dari sebelumnya)
+    val playFactor by animateFloatAsState(
+        targetValue = if (playing && spinEnabled) 1f else 0f,
         animationSpec = tween(durationMillis = if (playing) 600 else 1200, easing = LinearEasing),
-        label = "rosette speed"
+        label = "rosette play factor"
     )
-    val currentSpeed by rememberUpdatedState(speed)
+    val currentPlayFactor by rememberUpdatedState(playFactor)
 
     var angle by remember { mutableFloatStateOf(0f) }
+    var energy by remember { mutableFloatStateOf(0f) }
+
     LaunchedEffect(spinEnabled) {
         if (!spinEnabled) return@LaunchedEffect
         var last = 0L
         while (true) {
             withFrameNanos { now ->
-                if (last != 0L) {
-                    val dt = (now - last) / 1_000_000_000f
-                    angle = (angle + currentSpeed * dt) % 360f
-                }
+                val dt = if (last == 0L) 0f else ((now - last) / 1_000_000_000f).coerceAtMost(0.05f)
                 last = now
+
+                // Energi dibaca tiap frame, lalu dihaluskan agar putaran tidak kasar
+                energy += (AudioEnergy.level - energy) * (1f - exp(-dt * 6f))
+
+                // 15 derajat/detik saat tenang, sampai 360 derajat/detik saat keras
+                val speed = (15f + (360f - 15f) * energy) * currentPlayFactor
+                angle = (angle + speed * dt) % 360f
             }
         }
     }
@@ -66,7 +73,7 @@ fun RosetteVinyl(
         val center = Offset(size.width / 2f, size.height / 2f)
         val radius = min(size.width, size.height) * 0.36f
 
-        // Hanya kelopak yang diputar
+        // Hanya kelopak yang berputar
         rotate(degrees = if (spinEnabled) angle else 0f, pivot = center) {
             drawPath(scallopPath(center.x, center.y, radius), color = Color.White)
         }
