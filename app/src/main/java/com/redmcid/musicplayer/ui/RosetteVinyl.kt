@@ -4,7 +4,6 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -21,7 +20,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.rotate
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
@@ -34,7 +33,7 @@ fun RosetteVinyl(
     modifier: Modifier = Modifier
 ) {
     val background = MaterialTheme.colorScheme.primaryContainer
-    val noteColor = MaterialTheme.colorScheme.primary
+    val accent = MaterialTheme.colorScheme.primary
 
     // Kecepatan (derajat per detik): 90 saat diputar, melambat mulus saat dijeda
     val targetSpeed = if (playing && spinEnabled) 90f else 0f
@@ -60,18 +59,20 @@ fun RosetteVinyl(
         }
     }
 
-    Box(
-        modifier
-            .fillMaxSize()
-            .graphicsLayer { rotationZ = if (spinEnabled) angle else 0f }
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            drawRect(background)
-            val center = Offset(size.width / 2f, size.height / 2f)
-            val radius = min(size.width, size.height) * 0.36f
+    Canvas(modifier.fillMaxSize()) {
+        // Latar tetap diam
+        drawRect(background)
+
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val radius = min(size.width, size.height) * 0.36f
+
+        // Hanya kelopak yang diputar
+        rotate(degrees = if (spinEnabled) angle else 0f, pivot = center) {
             drawPath(scallopPath(center.x, center.y, radius), color = Color.White)
-            drawDoubleNote(center, radius * 2f * 0.32f, noteColor)
         }
+
+        // Not tetap diam
+        drawDoubleNote(center, radius * 2f * 0.32f, accent)
     }
 }
 
