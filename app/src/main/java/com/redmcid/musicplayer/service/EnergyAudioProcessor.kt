@@ -7,6 +7,7 @@ import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import com.redmcid.musicplayer.data.AppLog
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.sqrt
@@ -27,6 +28,7 @@ class EnergyAudioProcessor : BaseAudioProcessor() {
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         encoding = inputAudioFormat.encoding
+        AppLog.d(TAG, "configure encoding=$encoding rate=${inputAudioFormat.sampleRate}")
         return when (encoding) {
             C.ENCODING_PCM_16BIT, C.ENCODING_PCM_FLOAT -> inputAudioFormat
             else -> AudioProcessor.AudioFormat.NOT_SET
@@ -35,7 +37,13 @@ class EnergyAudioProcessor : BaseAudioProcessor() {
 
     override fun queueInput(inputBuffer: ByteBuffer) {
         val remaining = inputBuffer.remaining()
-        if (remaining > 0 && AudioEnergy.enabled) analyze(inputBuffer)
+        if (remaining > 0 && AudioEnergy.enabled) {
+            try {
+                analyze(inputBuffer)
+            } catch (e: Exception) {
+                AppLog.e(TAG, "analyze gagal", e)
+            }
+        }
         val output = replaceOutputBuffer(remaining)
         output.put(inputBuffer)
         output.flip()
@@ -88,6 +96,7 @@ class EnergyAudioProcessor : BaseAudioProcessor() {
     }
 
     private companion object {
+        const val TAG = "EnergyAudio"
         const val FLOOR = 0.01f
         const val LONG_ALPHA = 0.03f
         const val LOW = 0.9f
