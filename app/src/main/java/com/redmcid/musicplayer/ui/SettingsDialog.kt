@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -27,10 +30,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.redmcid.musicplayer.R
+import com.redmcid.musicplayer.data.AppLog
 import com.redmcid.musicplayer.data.AppPreferences
 import com.redmcid.musicplayer.data.PlayerSettings
 import kotlinx.coroutines.launch
@@ -52,13 +58,14 @@ fun SettingsDialog(
     val context = LocalContext.current
     val preferences = remember(context) { AppPreferences(context) }
     val visualScope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
     var showStartPicker by remember { mutableStateOf(false) }
     var showEndPicker by remember { mutableStateOf(false) }
     var showDynamicWarning by remember { mutableStateOf(false) }
+    var showLog by remember { mutableStateOf(false) }
+    var logText by remember { mutableStateOf("") }
     val supportsDynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-    // Dynamic selalu tampil. Di Android di bawah 12, pilihan tidak disimpan
-    // dan pengaturan sebelumnya tetap dipakai.
     fun pick(key: String, apply: (String) -> Unit) {
         if (key == "dynamic" && !supportsDynamic) showDynamicWarning = true else apply(key)
     }
@@ -153,10 +160,49 @@ fun SettingsDialog(
                         "ja" to R.string.language_japanese
                     ), onLanguage
                 )
+
+                item { SettingGroupTitle("Debug") }
+                item {
+                    SettingToggleRow(
+                        title = "Catat log",
+                        description = "Simpan log aplikasi di HP, untuk dibaca tanpa Logcat",
+                        checked = AppLog.enabled,
+                        onCheckedChange = { AppLog.enabled = it }
+                    )
+                }
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        TextButton(onClick = {
+                            logText = AppLog.read()
+                            showLog = true
+                        }) { Text("Lihat log") }
+                        TextButton(onClick = { AppLog.clear() }) { Text("Hapus log") }
+                    }
+                }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } }
     )
+
+    if (showLog) {
+        AlertDialog(
+            onDismissRequest = { showLog = false },
+            title = { Text("Log aplikasi") },
+            text = {
+                SelectionContainer {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        Text(logText, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { clipboard.setText(AnnotatedString(logText)) }) { Text("Salin") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLog = false }) { Text("Tutup") }
+            }
+        )
+    }
 
     if (showStartPicker) {
         ScheduleTimeDialog(
