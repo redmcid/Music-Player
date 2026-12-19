@@ -3,6 +3,7 @@ package com.redmcid.musicplayer.service
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import com.redmcid.musicplayer.data.AppLog
 import com.redmcid.musicplayer.data.AppPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,12 +20,13 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        AppLog.init(this)
+        AppLog.d("PlaybackService", "onCreate")
         val player = ExoPlayer.Builder(this)
             .setRenderersFactory(EnergyRenderersFactory(this, EnergyAudioProcessor()))
             .build()
         mediaSession = MediaSession.Builder(this, player).build()
 
-        // Analisis audio hanya berjalan kalau ada visualizer yang memakainya
         AppPreferences(this).settings
             .map { it.enableRosetteSpin || it.enableReactiveWave }
             .distinctUntilChanged()
@@ -36,6 +38,7 @@ class PlaybackService : MediaSessionService() {
         mediaSession
 
     override fun onDestroy() {
+        AppLog.d("PlaybackService", "onDestroy")
         scope.cancel()
         AudioEnergy.enabled = false
         mediaSession?.run {
