@@ -15,14 +15,14 @@ import kotlin.math.sqrt
 object AudioEnergy {
     @Volatile var enabled: Boolean = false
 
-    // 0..1, relatif terhadap tingkat keras lagu yang sedang diputar
+    // 0..1: 0 = tenang, 1 = boom
     @Volatile var level: Float = 0f
 }
 
-// Membaca buffer PCM yang lewat tanpa mengubahnya, lalu menghitung energi RMS
+// Membaca buffer PCM yang lewat tanpa mengubahnya
 class EnergyAudioProcessor : BaseAudioProcessor() {
     private var encoding = C.ENCODING_INVALID
-    private var peak = PEAK_FLOOR
+    private var longAverage = 0f
     private var smoothed = 0f
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
@@ -42,8 +42,8 @@ class EnergyAudioProcessor : BaseAudioProcessor() {
     }
 
     override fun onFlush() {
+        longAverage = 0f
         smoothed = 0f
-        peak = PEAK_FLOOR
         AudioEnergy.level = 0f
     }
 
@@ -72,22 +72,28 @@ class EnergyAudioProcessor : BaseAudioProcessor() {
         if (count == 0) return
         val rms = sqrt(sum / count).toFloat()
 
-        // Batas tertinggi mengikuti lagu dan turun perlahan, jadi nilainya
-        // dibandingkan dengan kekerasan lagu itu sendiri
-        peak = maxOf(rms, peak * PEAK_DECAY, PEAK_FLOOR)
-        val normalized = (rms / peak).coerceIn(0f, 1f)
+        // Rata-rata berjalan: tingkat "biasa" lagu itu sekitar satu detik terakhir
+        if (longAverage == 0f) longAverage = rms
+        longAverage += (rms - longAverage) * LONG_ALPHA
+        val baseline = maxOf(longAverage, FLOOR)
 
-        // Naik cepat saat ada hentakan, turun pelan agar tidak bergetar
-        val alpha = if (normalized > smoothed) ATTACK else RELEASE
-        smoothed += (normalized - smoothed) * alpha
+        // Rasio di atas 1 = lebih keras dari biasanya (boom), di bawah 1 = tenang
+        val ratio = rms / baseline
+        val target = ((ratio - LOW) / (HIGH - LOW)).coerceIn(0f, 1f)
+
+        // Naik cepat saat ada hentakan, turun perlahan
+        val alpha = if (target > smoothed) ATTACK else RELEASE
+        smoothed += (target - smoothed) * alpha
         AudioEnergy.level = smoothed
     }
 
     private companion object {
-        const val PEAK_FLOOR = 0.02f
-        const val PEAK_DECAY = 0.9995f
-        const val ATTACK = 0.6f
-        const val RELEASE = 0.08f
+        const val FLOOR = 0.01f
+        const val LONG_ALPHA = 0.03f
+        const val LOW = 0.9f
+        const val HIGH = 1.6f
+        const val ATTACK = 0.7f
+        const val RELEASE = 0.12f
     }
 }
 
