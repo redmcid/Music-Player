@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="debug_title">デバッグ</string>
+    <string name="debug_log_toggle">ログを記録</string>
+    <string name="debug_log_desc">アプリのログを端末に保存し、Logcatなしで確認できます</string>
+    <string name="debug_view_log">ログを表示</string>
+    <string name="debug_clear_log">ログを削除</string>
+    <string name="debug_log_title">アプリのログ</string>
+    <string name="debug_copy">コピー</string>
+    <string name="debug_close">閉じる</string>
+    <string name="debug_empty">(ログなし)</string>
+</resources>
