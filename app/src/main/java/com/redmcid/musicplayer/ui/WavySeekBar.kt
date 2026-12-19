@@ -1,13 +1,5 @@
 package com.redmcid.musicplayer.ui
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -16,18 +8,31 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import com.redmcid.musicplayer.data.AppPreferences
+import com.redmcid.musicplayer.data.PlayerSettings
+import com.redmcid.musicplayer.service.AudioEnergy
 import kotlin.math.PI
+import kotlin.math.exp
 import kotlin.math.sin
+
+private val TWO_PI = (2.0 * PI).toFloat()
 
 @Composable
 fun WavySeekBar(
@@ -37,36 +42,57 @@ fun WavySeekBar(
     onScrubChange: (Float) -> Unit,
     onScrubEnd: (Float) -> Unit
 ) {
-    val ampPx = with(LocalDensity.current) { 4.dp.toPx() }
+    val context = LocalContext.current
+    val preferences = remember(context) { AppPreferences(context) }
+    val settings by preferences.settings.collectAsState(initial = PlayerSettings())
+    val reactive = settings.enableReactiveWave
+
+    val density = LocalDensity.current
+    val baseAmp = with(density) { 4.dp.toPx() }
+    val minAmp = with(density) { 2.dp.toPx() }
+    val maxAmp = with(density) { 9.dp.toPx() }
     val inset = 9.dp
+    val active = isPlaying && !isScrubbing
 
     val currentOnScrubChange by rememberUpdatedState(onScrubChange)
     val currentOnScrubEnd by rememberUpdatedState(onScrubEnd)
 
-    val transition = rememberInfiniteTransition(label = "wave")
-    val animatedPhase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(animation = tween(1100, easing = LinearEasing)),
-        label = "wave phase"
-    )
-    val phase = if (isPlaying) animatedPhase else 0f
+    // Keadaan gelombang, dihitung tiap frame. Yang dibaca Canvas hanya memicu
+    // gambar ulang, bukan recompose, jadi tetap ringan.
+    var phase by remember { mutableFloatStateOf(0f) }
+    var amp by remember { mutableFloatStateOf(0f) }
+    var speed by remember { mutableFloatStateOf(0f) }
+    var energy by remember { mutableFloatStateOf(0f) }
 
-    val amplitude by animateFloatAsState(
-        targetValue = if (isPlaying && !isScrubbing) ampPx else 0f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
-        label = "wave amplitude"
-    )
+    LaunchedEffect(active, reactive) {
+        var last = 0L
+        while (true) {
+            withFrameNanos { now ->
+                val dt = if (last == 0L) 0f else ((now - last) / 1_000_000_000f).coerceAtMost(0.05f)
+                last = now
 
-    val thumbScale by animateFloatAsState(
-        targetValue = if (isScrubbing) 1.45f else 1f,
-        animationSpec = if (isScrubbing) {
-            spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium)
-        } else {
-            spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow)
-        },
-        label = "thumb scale"
-    )
+                // Energi dibaca tiap frame, lalu dihaluskan agar tidak bergetar
+                val raw = if (reactive && active) AudioEnergy.level else 0f
+                energy += (raw - energy) * (1f - exp(-dt * 6f))
+
+                val targetAmp = when {
+                    !active -> 0f
+                    reactive -> minAmp + (maxAmp - minAmp) * energy
+                    else -> baseAmp
+                }
+                val targetSpeed = when {
+                    !active -> 0f
+                    reactive -> 0.5f + 2f * energy
+                    else -> 1f
+                }
+                amp += (targetAmp - amp) * (1f - exp(-dt * 8f))
+                speed += (targetSpeed - speed) * (1f - exp(-dt * 4f))
+
+                // Fase bertambah = gelombang bergerak ke kiri
+                phase = (phase + dt * (TWO_PI / 1.1f) * speed) % TWO_PI
+            }
+        }
+    }
 
     val progressColor = MaterialTheme.colorScheme.primary
     val trackColor = progressColor.copy(alpha = 0.25f)
@@ -95,8 +121,9 @@ fun WavySeekBar(
             }
     ) {
         val baseline = size.height / 2f
-        val trackStart = inset.toPx()
-        val trackEnd = size.width - inset.toPx()
+        val insetPx = inset.toPx()
+        val trackStart = insetPx
+        val trackEnd = size.width - insetPx
         val progressX = trackStart + (trackEnd - trackStart) * shownFraction
         val waveLength = 36.dp.toPx()
         val sampleStep = 2.dp.toPx()
@@ -105,7 +132,7 @@ fun WavySeekBar(
 
         fun waveY(x: Float): Float {
             val envelope = ((x - trackStart) / taper).coerceIn(0f, 1f)
-            return baseline + sin((x / waveLength * 2 * PI + phase).toDouble()).toFloat() * amplitude * envelope
+            return baseline + sin((x / waveLength * TWO_PI + phase).toDouble()).toFloat() * amp * envelope
         }
 
         drawCircle(progressColor, 3.dp.toPx(), Offset(trackStart, baseline))
@@ -130,7 +157,7 @@ fun WavySeekBar(
             )
         }
 
-        drawCircle(progressColor, 7.dp.toPx() * thumbScale, Offset(progressX, baseline))
+        drawCircle(progressColor, 7.dp.toPx(), Offset(progressX, baseline))
         drawCircle(endDotColor, 2.dp.toPx(), Offset(trackEnd, baseline))
     }
 }
