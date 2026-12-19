@@ -73,7 +73,6 @@ class PlaybackService : MediaSessionService() {
         Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY -> "becomingNoisy"
         Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE -> "remote"
         Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM -> "endOfItem"
-        Player.PLAY_WHEN_READY_CHANGE_REASON_SUPPRESSED_TOO_LONG_BUFFERING -> "suppressed"
         else -> "other($reason)"
     }
 
