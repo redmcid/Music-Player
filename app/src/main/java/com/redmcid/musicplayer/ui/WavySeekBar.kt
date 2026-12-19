@@ -49,16 +49,14 @@ fun WavySeekBar(
 
     val density = LocalDensity.current
     val baseAmp = with(density) { 4.dp.toPx() }
-    val minAmp = with(density) { 2.dp.toPx() }
-    val maxAmp = with(density) { 9.dp.toPx() }
+    val minAmp = with(density) { 2dp.toPx() }
+    val maxAmp = with(density) { 10.dp.toPx() }
     val inset = 9.dp
     val active = isPlaying && !isScrubbing
 
     val currentOnScrubChange by rememberUpdatedState(onScrubChange)
     val currentOnScrubEnd by rememberUpdatedState(onScrubEnd)
 
-    // Keadaan gelombang, dihitung tiap frame. Yang dibaca Canvas hanya memicu
-    // gambar ulang, bukan recompose, jadi tetap ringan.
     var phase by remember { mutableFloatStateOf(0f) }
     var amp by remember { mutableFloatStateOf(0f) }
     var speed by remember { mutableFloatStateOf(0f) }
@@ -71,9 +69,10 @@ fun WavySeekBar(
                 val dt = if (last == 0L) 0f else ((now - last) / 1_000_000_000f).coerceAtMost(0.05f)
                 last = now
 
-                // Energi dibaca tiap frame, lalu dihaluskan agar tidak bergetar
+                // Naik cepat saat boom, turun perlahan saat tenang
                 val raw = if (reactive && active) AudioEnergy.level else 0f
-                energy += (raw - energy) * (1f - exp(-dt * 6f))
+                val k = if (raw > energy) 18f else 5f
+                energy += (raw - energy) * (1f - exp(-dt * k))
 
                 val targetAmp = when {
                     !active -> 0f
@@ -82,7 +81,7 @@ fun WavySeekBar(
                 }
                 val targetSpeed = when {
                     !active -> 0f
-                    reactive -> 0.5f + 2f * energy
+                    reactive -> 0.4f + 2.6f * energy
                     else -> 1f
                 }
                 amp += (targetAmp - amp) * (1f - exp(-dt * 8f))
