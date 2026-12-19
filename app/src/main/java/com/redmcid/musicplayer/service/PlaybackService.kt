@@ -26,7 +26,8 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         AppLog.init(this)
-        AppLog.d(TAG, "onCreate visualizer-v1")
+        AppLog.startSession()
+        AppLog.d(TAG, "onCreate visualizer-v2")
 
         val exo = ExoPlayer.Builder(this).build()
         player = exo
@@ -38,6 +39,10 @@ class PlaybackService : MediaSessionService() {
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 AppLog.d(TAG, "state=$playbackState")
+                // Dicoba lagi saat pemutar siap, karena sesi audio di sebagian HP baru aktif di tahap ini
+                if (playbackState == Player.STATE_READY && AudioEnergy.enabled && !energy.isAttached) {
+                    energy.attach(exo.audioSessionId)
+                }
             }
 
             override fun onPlayerError(error: PlaybackException) {
