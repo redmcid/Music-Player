@@ -37,7 +37,6 @@ fun RosetteVinyl(
     val background = MaterialTheme.colorScheme.primaryContainer
     val accent = MaterialTheme.colorScheme.primary
 
-    // Faktor 0..1 untuk play dan pause yang bertahap (tidak diubah dari sebelumnya)
     val playFactor by animateFloatAsState(
         targetValue = if (playing && spinEnabled) 1f else 0f,
         animationSpec = tween(durationMillis = if (playing) 600 else 1200, easing = LinearEasing),
@@ -56,10 +55,12 @@ fun RosetteVinyl(
                 val dt = if (last == 0L) 0f else ((now - last) / 1_000_000_000f).coerceAtMost(0.05f)
                 last = now
 
-                // Energi dibaca tiap frame, lalu dihaluskan agar putaran tidak kasar
-                energy += (AudioEnergy.level - energy) * (1f - exp(-dt * 6f))
+                // Naik cepat saat boom, turun perlahan saat tenang
+                val raw = AudioEnergy.level
+                val k = if (raw > energy) 18f else 5f
+                energy += (raw - energy) * (1f - exp(-dt * k))
 
-                // 15 derajat/detik saat tenang, sampai 360 derajat/detik saat keras
+                // 15 derajat/detik saat tenang, sampai 360 derajat/detik saat boom
                 val speed = (15f + (360f - 15f) * energy) * currentPlayFactor
                 angle = (angle + speed * dt) % 360f
             }
@@ -67,18 +68,15 @@ fun RosetteVinyl(
     }
 
     Canvas(modifier.fillMaxSize()) {
-        // Latar tetap diam
         drawRect(background)
 
         val center = Offset(size.width / 2f, size.height / 2f)
         val radius = min(size.width, size.height) * 0.36f
 
-        // Hanya kelopak yang berputar
         rotate(degrees = if (spinEnabled) angle else 0f, pivot = center) {
             drawPath(scallopPath(center.x, center.y, radius), color = Color.White)
         }
 
-        // Not tetap diam
         drawDoubleNote(center, radius * 2f * 0.32f, accent)
     }
 }
