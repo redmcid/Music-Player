@@ -49,7 +49,7 @@ fun WavySeekBar(
 
     val density = LocalDensity.current
     val baseAmp = with(density) { 4.dp.toPx() }
-    val minAmp = with(density) { 2dp.toPx() }
+    val minAmp = with(density) { 2.dp.toPx() }
     val maxAmp = with(density) { 10.dp.toPx() }
     val inset = 9.dp
     val active = isPlaying && !isScrubbing
