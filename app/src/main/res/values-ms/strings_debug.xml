@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="debug_title">Debug</string>
+    <string name="debug_log_toggle">Catat log</string>
+    <string name="debug_log_desc">Simpan log aplikasi pada peranti untuk dibaca tanpa Logcat</string>
+    <string name="debug_view_log">Lihat log</string>
+    <string name="debug_clear_log">Padam log</string>
+    <string name="debug_log_title">Log aplikasi</string>
+    <string name="debug_copy">Salin</string>
+    <string name="debug_close">Tutup</string>
+    <string name="debug_empty">(log kosong)</string>
+</resources>
