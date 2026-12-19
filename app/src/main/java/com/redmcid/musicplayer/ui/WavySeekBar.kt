@@ -29,6 +29,7 @@ import com.redmcid.musicplayer.data.AppPreferences
 import com.redmcid.musicplayer.data.PlayerSettings
 import com.redmcid.musicplayer.service.AudioEnergy
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.sin
 
@@ -57,6 +58,12 @@ fun WavySeekBar(
     val currentOnScrubChange by rememberUpdatedState(onScrubChange)
     val currentOnScrubEnd by rememberUpdatedState(onScrubEnd)
 
+    // Posisi yang diminta (dari pemutar), dan posisi yang benar-benar ditampilkan.
+    // Posisi yang ditampilkan bergerak halus menuju posisi yang diminta setiap frame.
+    val target by rememberUpdatedState(shownFraction)
+    val scrubbingNow by rememberUpdatedState(isScrubbing)
+    var display by remember { mutableFloatStateOf(shownFraction) }
+
     var phase by remember { mutableFloatStateOf(0f) }
     var amp by remember { mutableFloatStateOf(0f) }
     var speed by remember { mutableFloatStateOf(0f) }
@@ -69,7 +76,16 @@ fun WavySeekBar(
                 val dt = if (last == 0L) 0f else ((now - last) / 1_000_000_000f).coerceAtMost(0.05f)
                 last = now
 
-                // Naik cepat saat boom, turun perlahan saat tenang
+                // Posisi: saat digeser atau lompat jauh (ganti lagu), langsung ikut.
+                // Selain itu, bergerak halus menuju posisi pemutar.
+                val t = target
+                display = when {
+                    scrubbingNow -> t
+                    abs(t - display) > 0.25f -> t
+                    else -> display + (t - display) * (1f - exp(-dt * 12f))
+                }
+
+                // Energi audio: naik cepat saat boom, turun perlahan saat tenang
                 val raw = if (reactive && active) AudioEnergy.level else 0f
                 val k = if (raw > energy) 18f else 5f
                 energy += (raw - energy) * (1f - exp(-dt * k))
@@ -123,7 +139,7 @@ fun WavySeekBar(
         val insetPx = inset.toPx()
         val trackStart = insetPx
         val trackEnd = size.width - insetPx
-        val progressX = trackStart + (trackEnd - trackStart) * shownFraction
+        val progressX = trackStart + (trackEnd - trackStart) * display
         val waveLength = 36.dp.toPx()
         val sampleStep = 2.dp.toPx()
         val taper = 8.dp.toPx()
