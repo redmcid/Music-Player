@@ -8,6 +8,8 @@ import coil.request.SuccessResult
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.max
@@ -34,23 +36,28 @@ internal object CoverFitCache {
     }
 }
 
-// Mengambil dari cache, atau menganalisis lalu menyimpannya.
-// Kalau gagal atau dibatalkan, hasilnya TIDAK disimpan, sehingga dicoba lagi nanti.
+// Satu kunci per gambar: kalau banyak baris meminta gambar yang sama,
+// analisisnya hanya jalan sekali, lainnya menunggu lalu memakai hasilnya
+private val coverLocks = ConcurrentHashMap<String, Mutex>()
+
 internal suspend fun getOrAnalyzeCover(context: Context, data: Any?): CoverFit {
     CoverFitCache.get(data)?.let { return it }
     if (data == null) return CoverFit()
 
-    val fit = try {
-        analyzeCover(context, data)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        null
+    val lock = coverLocks.computeIfAbsent(data.toString()) { Mutex() }
+    return lock.withLock {
+        CoverFitCache.get(data) ?: run {
+            val fit = try {
+                analyzeCover(context, data)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (fit != null) CoverFitCache.put(data, fit)
+            fit ?: CoverFit()
+        }
     }
-    if (fit == null) return CoverFit()
-
-    CoverFitCache.put(data, fit)
-    return fit
 }
 
 // Menganalisis semua cover di awal, supaya saat ditampilkan hasilnya sudah siap
