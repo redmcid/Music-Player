@@ -60,11 +60,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
@@ -190,13 +190,18 @@ fun HomeScreen(controller: MediaController?) {
                         contentPadding = PaddingValues(bottom = 104.dp)
                     ) {
                         itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
-                            SongRow(song, isCurrent = currentSong?.id == song.id, onClick = {
-                                currentMediaId = song.id.toString()
-                                isPlaying = true
-                                controller?.setMediaItems(songs.map { it.asMediaItem() }, index, 0L)
-                                controller?.prepare()
-                                controller?.play()
-                            })
+                            SongRow(
+                                song,
+                                isCurrent = currentSong?.id == song.id,
+                                shape = listItemShape(index, songs.lastIndex),
+                                onClick = {
+                                    currentMediaId = song.id.toString()
+                                    isPlaying = true
+                                    controller?.setMediaItems(songs.map { it.asMediaItem() }, index, 0L)
+                                    controller?.prepare()
+                                    controller?.play()
+                                }
+                            )
                         }
                     }
                 }
@@ -274,10 +279,19 @@ fun HomeScreen(controller: MediaController?) {
     }
 }
 
+// Item pertama dan terakhir punya sudut besar di sisi luar, item di tengah sudut kecil
+private fun listItemShape(index: Int, lastIndex: Int): Shape {
+    val outer = 32.dp
+    val inner = 8.dp
+    val top = if (index == 0) outer else inner
+    val bottom = if (index == lastIndex) outer else inner
+    return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
+}
+
 @Composable
-private fun SongRow(song: Song, isCurrent: Boolean, onClick: () -> Unit) {
+private fun SongRow(song: Song, isCurrent: Boolean, shape: Shape, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+        Modifier.fillMaxWidth().clip(shape)
             .background(if (isCurrent) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow)
             .clickable(onClick = onClick).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -293,7 +307,7 @@ private fun SongRow(song: Song, isCurrent: Boolean, onClick: () -> Unit) {
 
 // Semua thumbnail lewat CoverArt, supaya cara pemasangannya sama dengan Now Playing
 @Composable
-private fun AlbumArtwork(song: Song, modifier: Modifier = Modifier, radius: Dp = 22.dp) {
+private fun AlbumArtwork(song: Song, modifier: Modifier = Modifier, radius: androidx.compose.ui.unit.Dp = 22.dp) {
     CoverArt(
         data = song.artworkUri,
         contentDescription = song.album.ifBlank { song.title },
